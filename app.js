@@ -1,1337 +1,1259 @@
-(() => {
-  'use strict';
+const CONFIG_KEY = "sm_config_v6";
+const STATE_KEY = "sm_state_v6";
 
-  const DEFAULT_CONFIG = {
-    catalogUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vScsmFZCDQ3IH5FxWXow8FyqDseuvj9YJuPxRNECK4lScS_YerlX4wHYCPm_1TqLhrRgXeKpdY4l4XW/pub?gid=2096435079&single=true&output=csv',
-    objectsUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vScsmFZCDQ3IH5FxWXow8FyqDseuvj9YJuPxRNECK4lScS_YerlX4wHYCPm_1TqLhrRgXeKpdY4l4XW/pub?gid=101116422&single=true&output=csv',
-    ordersUrl: '',
-    suppliersUrl: '',
-    webhookUrl: 'https://hook.eu1.make.com/hf77qz3xvpmbvwb43u3xzy8bcf47nyrn',
-    pinSupply: '1111',
-    pinDirector: '2222'
+const DEFAULT_CONFIG = {
+  catalogUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vScsmFZCDQ3IH5FxWXow8FyqDseuvj9YJuPxRNECK4lScS_YerlX4wHYCPm_1TqLhrRgXeKpdY4l4XW/pub?gid=2096435079&single=true&output=csv",
+  objectsUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vScsmFZCDQ3IH5FxWXow8FyqDseuvj9YJuPxRNECK4lScS_YerlX4wHYCPm_1TqLhrRgXeKpdY4l4XW/pub?gid=101116422&single=true&output=csv",
+  ordersUrl: "",
+  suppliersUrl: "",
+  webhookUrl: "https://hook.eu1.make.com/hf77qz3xvpmbvwb43u3xzy8bcf47nyrn",
+  pinSupply: "1111",
+  pinDirector: "2222"
+};
+
+const CAT_STYLES = {
+  "Двери": { icon: "🚪", bg: "rgba(249,115,22,0.12)", border: "rgba(249,115,22,0.4)", accent: "#fb923c" },
+  "Спецтехника": { icon: "🏗️", bg: "rgba(234,179,8,0.12)", border: "rgba(234,179,8,0.4)", accent: "#facc15" },
+  "Кровля и фасад": { icon: "🏠", bg: "rgba(239,68,68,0.11)", border: "rgba(239,68,68,0.35)", accent: "#f87171" },
+  "Металлопрокат": { icon: "🔩", bg: "rgba(148,163,184,0.12)", border: "rgba(148,163,184,0.35)", accent: "#cbd5e1" },
+  "Бетон и ЖБИ": { icon: "🧱", bg: "rgba(168,162,158,0.12)", border: "rgba(168,162,158,0.35)", accent: "#d6d3d1" },
+  "Пиломатериалы": { icon: "🪵", bg: "rgba(217,119,6,0.12)", border: "rgba(217,119,6,0.35)", accent: "#fbbf24" },
+  "Общестроительные материалы": { icon: "🏗️", bg: "rgba(245,158,11,0.11)", border: "rgba(245,158,11,0.35)", accent: "#fcd34d" },
+  "Сухие смеси и штукатурки": { icon: "🛍️", bg: "rgba(56,189,248,0.11)", border: "rgba(56,189,248,0.35)", accent: "#7dd3fc" },
+  "Гипсокартон и комплектующие": { icon: "📐", bg: "rgba(129,140,248,0.12)", border: "rgba(129,140,248,0.35)", accent: "#a5b4fc" },
+  "Утеплитель и изоляция": { icon: "🧶", bg: "rgba(244,114,182,0.11)", border: "rgba(244,114,182,0.35)", accent: "#f472b6" },
+  "Лакокрасочные материалы": { icon: "🎨", bg: "rgba(192,132,252,0.12)", border: "rgba(192,132,252,0.35)", accent: "#d8b4fe" },
+  "Напольные покрытия и плитка": { icon: "🔲", bg: "rgba(45,212,191,0.11)", border: "rgba(45,212,191,0.35)", accent: "#5eead4" },
+  "Сантехника и отопление": { icon: "🚰", bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.35)", accent: "#60a5fa" },
+  "Электрика и освещение": { icon: "⚡", bg: "rgba(250,204,21,0.12)", border: "rgba(250,204,21,0.4)", accent: "#fde047" },
+  "Крепеж и метизы": { icon: "🪛", bg: "rgba(156,163,175,0.12)", border: "rgba(156,163,175,0.35)", accent: "#e5e7eb" },
+  "Расходники и инструмент": { icon: "🧰", bg: "rgba(251,146,60,0.11)", border: "rgba(251,146,60,0.35)", accent: "#fdba74" },
+  "Хозтовары и СИЗ": { icon: "🧤", bg: "rgba(34,197,94,0.11)", border: "rgba(34,197,94,0.35)", accent: "#4ade80" }
+};
+
+let config = loadConfig();
+let state = loadState();
+let catalog = [];
+let suppliers = [];
+let activeCategory = null;
+let activeSubcategory = "Все";
+let searchQuery = "";
+let supplierSearch = "";
+let orderStatusFilter = "Все";
+let pendingRole = null;
+let activeDetailObjId = null;
+let itemQtyMap = {};
+
+function loadConfig() {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY);
+    return raw ? Object.assign({}, DEFAULT_CONFIG, JSON.parse(raw)) : Object.assign({}, DEFAULT_CONFIG);
+  } catch (e) {
+    return Object.assign({}, DEFAULT_CONFIG);
+  }
+}
+
+function saveConfigToStorage() {
+  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch (e) {}
+}
+
+function loadState() {
+  const tomorrow = getOffsetDateISO(1);
+  const def = {
+    role: "foreman",
+    selectedObjectId: null,
+    objects: [],
+    cart: [],
+    cartDateMode: "tomorrow",
+    cartDeliveryDate: tomorrow,
+    orders: []
   };
+  try {
+    const raw = localStorage.getItem(STATE_KEY);
+    if (!raw) return def;
+    const parsed = JSON.parse(raw);
+    return Object.assign({}, def, parsed);
+  } catch (e) {
+    return def;
+  }
+}
 
-  const STORAGE_KEYS = {
-    config: 'sm_config_v6',
-    role: 'sm_role_v6',
-    objects: 'sm_objects_v6',
-    selectedObj: 'sm_selected_obj_v6',
-    cart: 'sm_cart_v6',
-    orders: 'sm_orders_v6',
-    suppliers: 'sm_suppliers_v6'
-  };
+function saveState() {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
+}
 
-  const CAT_THEMES = [
-    { icon: '🚪', bg: 'rgba(249, 115, 22, 0.12)', border: 'rgba(249, 115, 22, 0.35)', accent: '#fdba74' },
-    { icon: '🏗️', bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.35)', accent: '#fde047' },
-    { icon: '🧱', bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.35)', accent: '#fca5a5' },
-    { icon: '🔩', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.35)', accent: '#93c5fd' },
-    { icon: '🎨', bg: 'rgba(168, 85, 247, 0.12)', border: 'rgba(168, 85, 247, 0.35)', accent: '#d8b4fe' },
-    { icon: '⚡', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)', accent: '#fcd34d' },
-    { icon: '🚰', bg: 'rgba(6, 182, 212, 0.12)', border: 'rgba(6, 182, 212, 0.35)', accent: '#67e8f9' },
-    { icon: '🪵', bg: 'rgba(180, 83, 9, 0.14)', border: 'rgba(217, 119, 6, 0.35)', accent: '#fdba74' },
-    { icon: '🧰', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)', accent: '#6ee7b7' },
-    { icon: '🧤', bg: 'rgba(99, 102, 241, 0.12)', border: 'rgba(99, 102, 241, 0.35)', accent: '#a5b4fc' }
-  ];
+function getOffsetDateISO(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
-  const state = {
-    config: loadJSON(STORAGE_KEYS.config, DEFAULT_CONFIG),
-    role: localStorage.getItem(STORAGE_KEYS.role) || 'foreman',
-    pendingRole: null,
-    activeTab: 'menu',
-    catalog: [],
-    objects: loadJSON(STORAGE_KEYS.objects, []),
-    selectedObjectId: localStorage.getItem(STORAGE_KEYS.selectedObj) || '',
-    viewingObjectId: '',
-    cart: loadJSON(STORAGE_KEYS.cart, []),
-    orders: loadJSON(STORAGE_KEYS.orders, []),
-    suppliers: loadJSON(STORAGE_KEYS.suppliers, []),
-    selectedCategory: '',
-    selectedSubcategory: '',
-    searchQuery: '',
-    qtyDrafts: {},
-    deliveryMode: 'tomorrow',
-    deliveryCustomDate: getTomorrowISO(),
-    orderStatusFilter: 'all',
-    supplierSearch: '',
-    viewingSupplier: null
-  };
+function formatDateRu(iso) {
+  if (!iso) return "";
+  const parts = String(iso).split("-");
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
 
-  function loadJSON(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) return Array.isArray(fallback) ? [...fallback] : { ...fallback };
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(fallback)) return Array.isArray(parsed) ? parsed : [...fallback];
-      return { ...fallback, ...(parsed || {}) };
-    } catch (e) {
-      return Array.isArray(fallback) ? [...fallback] : { ...fallback };
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function parseCSV(text) {
+  const rows = [];
+  let cur = "";
+  let row = [];
+  let inQuotes = false;
+  const clean = String(text || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    const next = clean[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cur.trim());
+        cur = "";
+      } else if (ch === "\n") {
+        row.push(cur.trim());
+        rows.push(row);
+        row = [];
+        cur = "";
+      } else if (ch !== "\r") {
+        cur += ch;
+      }
     }
   }
+  if (cur.length > 0 || row.length > 0) {
+    row.push(cur.trim());
+    rows.push(row);
+  }
+  return rows;
+}
 
-  function saveJSON(key, val) {
+async function syncAllData(forceToast) {
+  const pill = document.getElementById("syncPill");
+  if (pill) {
+    pill.textContent = "⏳ Синхр...";
+    pill.classList.remove("warn");
+  }
+  let okCount = 0;
+
+  if (config.catalogUrl) {
     try {
-      localStorage.setItem(key, JSON.stringify(val));
+      const res = await fetch(config.catalogUrl + "&_t=" + Date.now());
+      if (res.ok) {
+        const rows = parseCSV(await res.text());
+        const items = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.length < 4 || !r[3]) continue;
+          const catRaw = (r[1] || "Прочее").replace(/^\d+\.\s*/, "").trim();
+          items.push({
+            id: r[0] || "PRD-" + i,
+            category: catRaw || "Прочее",
+            subcategory: (r[2] || "Общее").trim(),
+            name: r[3].trim(),
+            unit: (r[4] || "шт.").trim()
+          });
+        }
+        if (items.length > 0) {
+          catalog = items;
+          okCount++;
+        }
+      }
     } catch (e) {}
   }
 
-  function $(id) {
-    return document.getElementById(id);
-  }
-
-  function setText(id, text) {
-    const el = $(id);
-    if (el) el.textContent = text;
-  }
-
-  function setHTML(id, html) {
-    const el = $(id);
-    if (el) el.innerHTML = html;
-  }
-
-  function escapeHTML(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  function showToast(msg) {
-    let t = $('toast');
-    if (!t) {
-      t = document.createElement('div');
-      t.id = 'toast';
-      t.className = 'toast';
-      document.body.appendChild(t);
-    }
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.classList.remove('show'), 2600);
-  }
-
-  function getTodayISO() {
-    const d = new Date();
-    return d.toISOString().slice(0, 10);
-  }
-
-  function getTomorrowISO() {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  }
-
-  function formatDateRU(iso) {
-    if (!iso) return '';
-    const parts = String(iso).split('-');
-    if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
-    return iso;
-  }
-
-  function getEffectiveDeliveryDate() {
-    if (state.deliveryMode === 'today') return formatDateRU(getTodayISO());
-    if (state.deliveryMode === 'tomorrow') return formatDateRU(getTomorrowISO());
-    return formatDateRU(state.deliveryCustomDate || getTomorrowISO());
-  }
-
-  function parseCSV(text) {
-    const rows = [];
-    let row = [];
-    let cur = '';
-    let inQuotes = false;
-    const clean = String(text || '').replace(/^\uFEFF/, '');
-    if (clean.trim().startsWith('<!DOCTYPE') || clean.trim().startsWith('<html')) {
-      return [];
-    }
-    for (let i = 0; i < clean.length; i++) {
-      const ch = clean[i];
-      const next = clean[i + 1];
-      if (inQuotes) {
-        if (ch === '"' && next === '"') {
-          cur += '"';
-          i++;
-        } else if (ch === '"') {
-          inQuotes = false;
-        } else {
-          cur += ch;
+  if (config.objectsUrl) {
+    try {
+      const res = await fetch(config.objectsUrl + "&_t=" + Date.now());
+      if (res.ok) {
+        const rows = parseCSV(await res.text());
+        const remoteObjs = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || !r[1]) continue;
+          const st = (r[3] || "").toLowerCase();
+          remoteObjs.push({
+            id: r[0] || "OBJ-" + i,
+            name: r[1].trim(),
+            foreman: (r[2] || "").trim(),
+            archived: st.includes("архив") || st.includes("закрыт"),
+            remote: true
+          });
         }
-      } else {
-        if (ch === '"') {
-          inQuotes = true;
-        } else if (ch === ',') {
-          row.push(cur.trim());
-          cur = '';
-        } else if (ch === '\r' && next === '\n') {
-          row.push(cur.trim());
-          rows.push(row);
-          row = [];
-          cur = '';
-          i++;
-        } else if (ch === '\n' || ch === '\r') {
-          row.push(cur.trim());
-          rows.push(row);
-          row = [];
-          cur = '';
-        } else {
-          cur += ch;
-        }
-      }
-    }
-    if (cur.length > 0 || row.length > 0) {
-      row.push(cur.trim());
-      rows.push(row);
-    }
-    return rows.filter(r => r.some(cell => cell !== ''));
-  }
-
-  function cleanCategoryName(raw) {
-    return String(raw || '')
-      .replace(/^\s*\d+[.)\-:\s]+/, '')
-      .trim() || 'Разное';
-  }
-
-  function getCategoryTheme(catName, index) {
-    const low = catName.toLowerCase();
-    if (low.includes('двер')) return { icon: '🚪', bg: 'rgba(249, 115, 22, 0.14)', border: 'rgba(249, 115, 22, 0.4)', accent: '#fdba74' };
-    if (low.includes('спецтех') || low.includes('вышк')) return { icon: '🏗️', bg: 'rgba(234, 179, 8, 0.14)', border: 'rgba(234, 179, 8, 0.4)', accent: '#fde047' };
-    if (low.includes('смес') || low.includes('штукатур') || low.includes('бетон')) return { icon: '🧱', bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.35)', accent: '#fca5a5' };
-    if (low.includes('крепеж') || low.includes('метиз') || low.includes('метал')) return { icon: '🔩', bg: 'rgba(59, 130, 246, 0.12)', border: 'rgba(59, 130, 246, 0.35)', accent: '#93c5fd' };
-    if (low.includes('крас') || low.includes('лакокрас')) return { icon: '🎨', bg: 'rgba(168, 85, 247, 0.12)', border: 'rgba(168, 85, 247, 0.35)', accent: '#d8b4fe' };
-    if (low.includes('электр')) return { icon: '⚡', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)', accent: '#fcd34d' };
-    if (low.includes('сантех') || low.includes('труб')) return { icon: '🚰', bg: 'rgba(6, 182, 212, 0.12)', border: 'rgba(6, 182, 212, 0.35)', accent: '#67e8f9' };
-    if (low.includes('пило') || low.includes('дерев')) return { icon: '🪵', bg: 'rgba(180, 83, 9, 0.14)', border: 'rgba(217, 119, 6, 0.35)', accent: '#fdba74' };
-    if (low.includes('инструм') || low.includes('расход')) return { icon: '🧰', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)', accent: '#6ee7b7' };
-    return CAT_THEMES[index % CAT_THEMES.length];
-  }
-
-  async function syncAllData(manual = false) {
-    const syncBtn = $('syncStatusBtn') || $('syncPill');
-    if (syncBtn) syncBtn.textContent = '⏳ Загрузка...';
-
-    let loadedCatalog = false;
-
-    if (state.config.catalogUrl) {
-      try {
-        const res = await fetch(state.config.catalogUrl, { cache: 'no-store' });
-        if (res.ok) {
-          const text = await res.text();
-          const rows = parseCSV(text);
-          if (rows.length > 1) {
-            const items = [];
-            for (let i = 1; i < rows.length; i++) {
-              const r = rows[i];
-              const name = r[3] || r[2] || r[1] || '';
-              if (!name) continue;
-              items.push({
-                id: r[0] || `PRD-${i}`,
-                category: cleanCategoryName(r[1]),
-                subcategory: (r[2] || '').trim(),
-                name: name.trim(),
-                unit: (r[4] || 'шт.').trim()
-              });
-            }
-            if (items.length > 0) {
-              state.catalog = items;
-              loadedCatalog = true;
-            }
+        const now = Date.now();
+        const localFresh = (state.objects || []).filter(o => !o.remote && o.createdAt && (now - o.createdAt < 300000));
+        const localArchivedIds = new Set((state.objects || []).filter(o => o.archived).map(o => o.id));
+        const merged = remoteObjs.map(o => ({
+          ...o,
+          archived: o.archived || localArchivedIds.has(o.id)
+        }));
+        localFresh.forEach(lf => {
+          if (!merged.some(m => m.id === lf.id || m.name.toLowerCase() === lf.name.toLowerCase())) {
+            merged.unshift(lf);
           }
-        }
-      } catch (e) {}
-    }
-
-    if (state.config.objectsUrl) {
-      try {
-        const res = await fetch(state.config.objectsUrl, { cache: 'no-store' });
-        if (res.ok) {
-          const text = await res.text();
-          const rows = parseCSV(text);
-          if (rows.length >= 1) {
-            const remoteObjs = [];
-            for (let i = 1; i < rows.length; i++) {
-              const r = rows[i];
-              const name = (r[1] || '').trim();
-              if (!name) continue;
-              const statusStr = (r[3] || '').toLowerCase();
-              const isArchived = statusStr.includes('архив') || statusStr.includes('закрыт');
-              remoteObjs.push({
-                id: (r[0] || `OBJ-${i}`).trim(),
-                name,
-                foreman: (r[2] || 'Не указан').trim(),
-                archived: isArchived,
-                costs: (r[6] || '0').trim()
-              });
-            }
-            const now = Date.now();
-            const recentLocal = state.objects.filter(
-              o => o.createdAt && (now - o.createdAt < 300000) && !remoteObjs.some(ro => ro.id === o.id || ro.name === o.name)
-            );
-            const merged = [...remoteObjs, ...recentLocal];
-            state.objects = merged;
-            saveJSON(STORAGE_KEYS.objects, state.objects);
-
-            if (state.selectedObjectId && !state.objects.some(o => o.id === state.selectedObjectId && !o.archived)) {
-              state.selectedObjectId = '';
-              localStorage.removeItem(STORAGE_KEYS.selectedObj);
-            }
-          }
-        }
-      } catch (e) {}
-    }
-
-    if (state.config.ordersUrl) {
-      try {
-        const res = await fetch(state.config.ordersUrl, { cache: 'no-store' });
-        if (res.ok) {
-          const text = await res.text();
-          const rows = parseCSV(text);
-          if (rows.length > 1) {
-            const remoteOrders = [];
-            for (let i = 1; i < rows.length; i++) {
-              const r = rows[i];
-              if (!r[0] && !r[3]) continue;
-              remoteOrders.push({
-                id: r[0] || `ORD-${i}`,
-                createdAt: r[1] || '',
-                objectId: r[2] || '',
-                objectName: r[3] || 'Объект',
-                foreman: r[4] || '',
-                deliveryDate: r[5] || '',
-                itemsText: r[6] || '',
-                note: r[7] || '',
-                status: mapOrderStatus(r[8] || 'Новая')
-              });
-            }
-            const localOnly = state.orders.filter(lo => !remoteOrders.some(ro => ro.id === lo.id));
-            state.orders = [...localOnly, ...remoteOrders];
-            saveJSON(STORAGE_KEYS.orders, state.orders);
-          }
-        }
-      } catch (e) {}
-    }
-
-    if (state.config.suppliersUrl) {
-      try {
-        const res = await fetch(state.config.suppliersUrl, { cache: 'no-store' });
-        if (res.ok) {
-          const text = await res.text();
-          const rows = parseCSV(text);
-          if (rows.length > 1) {
-            const sups = [];
-            for (let i = 1; i < rows.length; i++) {
-              const r = rows[i];
-              if (!r[0]) continue;
-              sups.push({
-                id: `SUP-${i}`,
-                company: (r[0] || '').trim(),
-                categories: (r[1] || '').trim(),
-                manager: (r[2] || '').trim(),
-                phone: (r[3] || '').trim(),
-                messenger: (r[4] || '').trim(),
-                note: (r[5] || '').trim()
-              });
-            }
-            state.suppliers = sups;
-            saveJSON(STORAGE_KEYS.suppliers, sups);
-          }
-        }
-      } catch (e) {}
-    }
-
-    if (syncBtn) {
-      if (loadedCatalog || state.catalog.length > 0) {
-        syncBtn.textContent = `${state.catalog.length} поз.`;
-        syncBtn.classList.remove('warn');
-      } else {
-        syncBtn.textContent = '⚠️ Нет CSV';
-        syncBtn.classList.add('warn');
-      }
-    }
-
-    renderAll();
-    if (manual) showToast('База обновлена');
-  }
-
-  function mapOrderStatus(raw) {
-    const s = String(raw || '').toLowerCase();
-    if (s.includes('достав') || s.includes('выполн')) return 'delivered';
-    if (s.includes('работ') || s.includes('пути')) return 'in_progress';
-    return 'new';
-  }
-
-  function getRoleMeta(role) {
-    if (role === 'supply') return { key: 'supply', icon: '🚚', label: 'Снабженец' };
-    if (role === 'director') return { key: 'director', icon: '👔', label: 'Директор' };
-    return { key: 'foreman', icon: '👷', label: 'Ответственный' };
-  }
-
-  function applyRole(role, switchDefaultTab = false) {
-    state.role = role;
-    localStorage.setItem(STORAGE_KEYS.role, role);
-
-    const meta = getRoleMeta(role);
-    const roleBtn = $('roleSwitcherBtn') || $('roleBtn');
-    if (roleBtn) {
-      roleBtn.textContent = `${meta.icon} ${meta.label} ▾`;
-    }
-
-    const settingsBtn = $('openSettingsBtn') || $('settingsBtn');
-    if (settingsBtn) {
-      settingsBtn.style.display = role === 'director' ? 'flex' : 'none';
-    }
-
-    const supNav = $('navSuppliersBtn');
-    if (supNav) {
-      supNav.style.display = (role === 'supply' || role === 'director') ? 'flex' : 'none';
-    }
-
-    if (switchDefaultTab) {
-      if (role === 'supply') {
-        switchTab('orders');
-      } else {
-        switchTab('menu');
-      }
-    }
-    renderAll();
-  }
-
-  window.openRoleModal = function () {
-    const modal = $('roleModal');
-    if (!modal) return;
-    const pinBlock = $('rolePinBlock');
-    if (pinBlock) pinBlock.style.display = 'none';
-    const pinInput = $('rolePinInput');
-    if (pinInput) pinInput.value = '';
-    state.pendingRole = null;
-    modal.classList.add('open');
-  };
-
-  window.closeRoleModal = function () {
-    const modal = $('roleModal');
-    if (modal) modal.classList.remove('open');
-  };
-
-  window.selectRoleOption = function (targetRole) {
-    if (targetRole === 'foreman') {
-      closeRoleModal();
-      applyRole('foreman', true);
-      showToast('Режим: Ответственный');
-      return;
-    }
-    state.pendingRole = targetRole;
-    const pinBlock = $('rolePinBlock');
-    const pinLabel = $('rolePinLabel');
-    const pinInput = $('rolePinInput');
-    if (pinLabel) {
-      pinLabel.textContent = targetRole === 'director'
-        ? 'Введите PIN-код Директора:'
-        : 'Введите PIN-код Снабженца:';
-    }
-    if (pinBlock) pinBlock.style.display = 'block';
-    if (pinInput) {
-      pinInput.value = '';
-      setTimeout(() => pinInput.focus(), 80);
-    }
-  };
-
-  window.confirmRolePin = function () {
-    const pinInput = $('rolePinInput');
-    const entered = (pinInput ? pinInput.value : '').trim();
-    if (!state.pendingRole) return;
-    const expected = state.pendingRole === 'director'
-      ? (state.config.pinDirector || '2222')
-      : (state.config.pinSupply || '1111');
-
-    if (entered === expected) {
-      const r = state.pendingRole;
-      closeRoleModal();
-      applyRole(r, true);
-      showToast(`Вход выполнен: ${getRoleMeta(r).label}`);
-    } else {
-      showToast('❌ Неверный PIN-код');
-    }
-  };
-
-  window.switchTab = function (tabName) {
-    state.activeTab = tabName;
-    document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
-    document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
-
-    const map = {
-      menu: { sec: 'secMenu', nav: 'navMenuBtn' },
-      catalog: { sec: 'secCatalog', nav: 'navCatalogBtn' },
-      cart: { sec: 'secCart', nav: 'navCartBtn' },
-      orders: { sec: 'secOrders', nav: 'navOrdersBtn' },
-      suppliers: { sec: 'secSuppliers', nav: 'navSuppliersBtn' },
-      archive: { sec: 'secArchive', nav: 'navArchiveBtn' }
-    };
-
-    const target = map[tabName] || map.menu;
-    const secEl = $(target.sec);
-    const navEl = $(target.nav);
-    if (secEl) secEl.classList.add('active');
-    if (navEl) navEl.classList.add('active');
-
-    renderAll();
-  };
-
-  window.handleCatalogNavClick = function () {
-    if (state.activeTab === 'catalog' && (state.selectedCategory || state.searchQuery)) {
-      backToCategories();
-      return;
-    }
-    switchTab('catalog');
-  };
-
-  window.backToCategories = function () {
-    state.selectedCategory = '';
-    state.selectedSubcategory = '';
-    state.searchQuery = '';
-    const searchEl = $('catalogSearch');
-    if (searchEl) searchEl.value = '';
-    renderCatalog();
-  };
-
-  function updateTopBar() {
-    const activeObj = state.objects.find(o => o.id === state.selectedObjectId && !o.archived);
-    const statusText = $('statusBarText') || $('activeObjLabel');
-    const statusBtn = $('statusBarAction') || $('statusActionBtn');
-
-    if (statusText) {
-      if (activeObj) {
-        statusText.textContent = `✅ ${activeObj.name}`;
-        statusText.className = 'status-text active-obj';
-      } else {
-        statusText.textContent = '⚠️ Объект не выбран';
-        statusText.className = 'status-text browse';
-      }
-    }
-
-    if (statusBtn) {
-      statusBtn.textContent = activeObj ? 'Сменить' : 'Выбрать';
-    }
-
-    updateCartBadge();
-  }
-
-  function updateCartBadge() {
-    const badge = $('cartBadge');
-    if (!badge) return;
-    const totalCount = state.cart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
-    if (totalCount > 0) {
-      badge.textContent = String(totalCount);
-      badge.style.display = 'flex';
-    } else {
-      badge.style.display = 'none';
-    }
-  }
-
-  function renderObjects() {
-    const listEl = $('objectsList');
-    if (!listEl) return;
-    const activeObjs = state.objects.filter(o => !o.archived);
-
-    if (activeObjs.length === 0) {
-      listEl.innerHTML = '<div class="empty-state">Активных объектов пока нет. Нажмите «+ Создать новый объект».</div>';
-      return;
-    }
-
-    listEl.innerHTML = activeObjs.map(obj => {
-      const isSelected = obj.id === state.selectedObjectId;
-      return `
-        <div class="obj-card ${isSelected ? 'selected' : ''}" onclick="openObjectDetail('${escapeHTML(obj.id)}')">
-          <div class="obj-card-top">
-            <div>
-              <div class="obj-name">🏗️ ${escapeHTML(obj.name)}</div>
-              <div class="obj-foreman">👷 Ответственный: ${escapeHTML(obj.foreman || 'Не указан')}</div>
-            </div>
-            ${isSelected ? '<span class="obj-badge-active">✓ Активен</span>' : ''}
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  window.openObjectDetail = function (objId) {
-    const obj = state.objects.find(o => o.id === objId);
-    if (!obj) return;
-    state.viewingObjectId = objId;
-
-    setText('objDetailTitle', obj.name);
-    setText('objDetailForeman', `Ответственный: ${obj.foreman || 'Не указан'}`);
-
-    const objOrders = state.orders.filter(
-      ord => ord.objectId === obj.id || ord.objectName === obj.name
-    );
-
-    const histEl = $('objDetailOrders');
-    if (histEl) {
-      if (objOrders.length === 0) {
-        histEl.innerHTML = '<div class="empty-state" style="padding:16px;">По этому объекту ещё не было заявок.</div>';
-      } else {
-        histEl.innerHTML = objOrders.map(ord => `
-          <div class="hist-card">
-            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">
-              <span>${escapeHTML(ord.createdAt || '')}</span>
-              <span>📅 Поставка: ${escapeHTML(ord.deliveryDate || 'Не указана')}</span>
-            </div>
-            <div style="font-size:13px;font-weight:600;white-space:pre-line;">${escapeHTML(ord.itemsText || '')}</div>
-          </div>
-        `).join('');
-      }
-    }
-
-    const archiveBtn = $('objDetailArchiveBtn');
-    if (archiveBtn) {
-      archiveBtn.style.display = (state.role === 'director' && !obj.archived) ? 'block' : 'none';
-    }
-
-    const modal = $('objDetailModal');
-    if (modal) modal.classList.add('open');
-  };
-
-  window.closeObjectDetail = function () {
-    const modal = $('objDetailModal');
-    if (modal) modal.classList.remove('open');
-  };
-
-  window.activateViewingObject = function () {
-    if (!state.viewingObjectId) return;
-    state.selectedObjectId = state.viewingObjectId;
-    localStorage.setItem(STORAGE_KEYS.selectedObj, state.selectedObjectId);
-    closeObjectDetail();
-    backToCategories();
-    switchTab('catalog');
-    showToast('Объект выбран для закупки');
-  };
-
-  window.archiveViewingObject = function () {
-    if (!state.viewingObjectId) return;
-    const obj = state.objects.find(o => o.id === state.viewingObjectId);
-    if (!obj) return;
-    obj.archived = true;
-    saveJSON(STORAGE_KEYS.objects, state.objects);
-    if (state.selectedObjectId === obj.id) {
-      state.selectedObjectId = '';
-      localStorage.removeItem(STORAGE_KEYS.selectedObj);
-    }
-    closeObjectDetail();
-    renderAll();
-    showToast('Объект перенесён в архив');
-  };
-
-  window.openNewObjectModal = function () {
-    const modal = $('newObjectModal');
-    const nameIn = $('newObjName');
-    const foremanIn = $('newObjForeman');
-    if (nameIn) {
-      nameIn.value = '';
-      nameIn.placeholder = '';
-    }
-    if (foremanIn) {
-      foremanIn.value = '';
-      foremanIn.placeholder = '';
-    }
-    if (modal) modal.classList.add('open');
-  };
-
-  window.closeNewObjectModal = function () {
-    const modal = $('newObjectModal');
-    if (modal) modal.classList.remove('open');
-  };
-
-  window.createNewObject = async function () {
-    const nameIn = $('newObjName');
-    const foremanIn = $('newObjForeman');
-    const name = (nameIn ? nameIn.value : '').trim();
-    const foreman = (foremanIn ? foremanIn.value : '').trim();
-
-    if (!name) {
-      showToast('Введите название или адрес объекта');
-      return;
-    }
-
-    const newObj = {
-      id: 'OBJ-' + Math.floor(100000 + Math.random() * 900000),
-      name,
-      foreman: foreman || 'Ответственный',
-      archived: false,
-      createdAt: Date.now()
-    };
-
-    state.objects.unshift(newObj);
-    saveJSON(STORAGE_KEYS.objects, state.objects);
-    state.selectedObjectId = newObj.id;
-    localStorage.setItem(STORAGE_KEYS.selectedObj, newObj.id);
-
-    closeNewObjectModal();
-    backToCategories();
-    switchTab('catalog');
-    showToast(`Объект «${name}» создан`);
-
-    if (state.config.webhookUrl) {
-      try {
-        await fetch(state.config.webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event: 'new_object',
-            objectId: newObj.id,
-            objectName: newObj.name,
-            foreman: newObj.foreman,
-            createdAt: new Date().toLocaleString('ru-RU')
-          })
         });
-      } catch (e) {}
-    }
-  };
-
-  function getAllCategories() {
-    const counts = {};
-    state.catalog.forEach(item => {
-      const c = item.category || 'Разное';
-      counts[c] = (counts[c] || 0) + 1;
-    });
-    if (!counts['Двери']) counts['Двери'] = 2;
-    if (!counts['Спецтехника']) counts['Спецтехника'] = 1;
-    return Object.keys(counts).map(name => ({ name, count: counts[name] }));
-  }
-
-  function renderCatalog() {
-    const gridEl = $('catGrid');
-    const itemsView = $('catalogItemsView');
-    const subRow = $('subcatRow');
-    const itemsList = $('catalogItemsList');
-    const titleEl = $('currentCatTitle');
-
-    if (!gridEl || !itemsView) return;
-
-    const q = state.searchQuery.trim().toLowerCase();
-
-    if (!state.selectedCategory && !q) {
-      gridEl.style.display = 'grid';
-      itemsView.style.display = 'none';
-
-      const cats = getAllCategories();
-      gridEl.innerHTML = cats.map((c, idx) => {
-        const theme = getCategoryTheme(c.name, idx);
-        return `
-          <div class="cat-card" style="--cat-bg:${theme.bg};--cat-border:${theme.border};--cat-accent:${theme.accent};"
-               onclick="selectCategory('${escapeHTML(c.name)}')">
-            <div>
-              <div class="cat-card-icon">${theme.icon}</div>
-              <div class="cat-card-title">${escapeHTML(c.name)}</div>
-            </div>
-            <div class="cat-card-count">${c.count} поз.</div>
-          </div>
-        `;
-      }).join('');
-      return;
-    }
-
-    gridEl.style.display = 'none';
-    itemsView.style.display = 'block';
-
-    if (titleEl) {
-      titleEl.textContent = q ? `Поиск: «${state.searchQuery}»` : state.selectedCategory;
-    }
-
-    let filtered = state.catalog;
-    if (q) {
-      filtered = filtered.filter(i =>
-        i.name.toLowerCase().includes(q) ||
-        i.category.toLowerCase().includes(q) ||
-        i.subcategory.toLowerCase().includes(q)
-      );
-      if (subRow) subRow.style.display = 'none';
-    } else {
-      filtered = filtered.filter(i => i.category === state.selectedCategory);
-      const subs = [...new Set(filtered.map(i => i.subcategory).filter(Boolean))];
-      if (subRow) {
-        if (subs.length > 0) {
-          subRow.style.display = 'flex';
-          subRow.innerHTML = [`<button class="pill ${!state.selectedSubcategory ? 'active' : ''}" onclick="selectSubcategory('')">Все</button>`]
-            .concat(subs.map(s => `<button class="pill ${state.selectedSubcategory === s ? 'active' : ''}" onclick="selectSubcategory('${escapeHTML(s)}')">${escapeHTML(s)}</button>`))
-            .join('');
-        } else {
-          subRow.style.display = 'none';
+        state.objects = merged;
+        if (state.selectedObjectId && !state.objects.some(o => o.id === state.selectedObjectId && !o.archived)) {
+          state.selectedObjectId = null;
         }
+        saveState();
+        okCount++;
       }
-      if (state.selectedSubcategory) {
-        filtered = filtered.filter(i => i.subcategory === state.selectedSubcategory);
-      }
-    }
-
-    let specialHTML = '';
-    const catLow = state.selectedCategory.toLowerCase();
-    if (!q && catLow.includes('двер')) {
-      specialHTML = `
-        <div class="item-card special-card">
-          <div>
-            <div class="item-name">🚪 Входная дверь (3 модели поставщика)</div>
-            <div class="item-meta">Модель, размер блока и сторона открывания</div>
-          </div>
-          <button class="btn-primary" style="padding:10px;" onclick="openDoorModal('entrance')">Выбрать параметры</button>
-        </div>
-        <div class="item-card special-card">
-          <div>
-            <div class="item-name">🚪 Межкомнатная дверь (комплектация)</div>
-            <div class="item-meta">Полотно, размер, открывание, наличники, добор и фурнитура</div>
-          </div>
-          <button class="btn-primary" style="padding:10px;" onclick="openDoorModal('interior')">Выбрать параметры</button>
-        </div>
-      `;
-    } else if (!q && (catLow.includes('спецтех') || catLow.includes('вышк'))) {
-      specialHTML = `
-        <div class="item-card special-card">
-          <div>
-            <div class="item-name">🏗️ Автовышка (подача на объект)</div>
-            <div class="item-meta">Локтевая / телескопическая, высота стрелы, дата и время</div>
-          </div>
-          <button class="btn-primary" style="padding:10px;" onclick="openCraneModal()">Заказать автовышку</button>
-        </div>
-      `;
-    }
-
-    if (!itemsList) return;
-    if (filtered.length === 0 && !specialHTML) {
-      itemsList.innerHTML = '<div class="empty-state">Ничего не найдено</div>';
-      return;
-    }
-
-    itemsList.innerHTML = specialHTML + filtered.map(item => {
-      const draftQty = state.qtyDrafts[item.id] || 1;
-      const inCartItem = state.cart.find(c => c.id === item.id);
-      const inCartQty = inCartItem ? inCartItem.qty : 0;
-      return `
-        <div class="item-card">
-          <div>
-            <div class="item-name">${escapeHTML(item.name)}</div>
-            <div class="item-meta">${escapeHTML(item.subcategory || item.category)} • ${escapeHTML(item.unit)}</div>
-          </div>
-          <div class="item-controls">
-            <div class="qty-box">
-              <button class="qty-btn" onclick="changeDraftQty('${escapeHTML(item.id)}', -1)">−</button>
-              <input class="qty-input" type="number" min="1" value="${draftQty}" onchange="setDraftQty('${escapeHTML(item.id)}', this.value)">
-              <button class="qty-btn" onclick="changeDraftQty('${escapeHTML(item.id)}', 1)">+</button>
-            </div>
-            <button class="add-btn ${inCartQty > 0 ? 'in-cart' : ''}" onclick="addCatalogItemToCart('${escapeHTML(item.id)}')">
-              ${inCartQty > 0 ? `✓ В корзине (${inCartQty})` : '+ В корзину'}
-            </button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    } catch (e) {}
   }
 
-  window.selectCategory = function (cat) {
-    state.selectedCategory = cat;
-    state.selectedSubcategory = '';
-    renderCatalog();
-  };
-
-  window.selectSubcategory = function (sub) {
-    state.selectedSubcategory = sub;
-    renderCatalog();
-  };
-
-  window.onCatalogSearch = function (val) {
-    state.searchQuery = val;
-    renderCatalog();
-  };
-
-  window.changeDraftQty = function (id, delta) {
-    const cur = state.qtyDrafts[id] || 1;
-    state.qtyDrafts[id] = Math.max(1, cur + delta);
-    renderCatalog();
-  };
-
-  window.setDraftQty = function (id, val) {
-    const num = Math.max(1, parseInt(val, 10) || 1);
-    state.qtyDrafts[id] = num;
-    renderCatalog();
-  };
-
-  window.addCatalogItemToCart = function (id) {
-    const item = state.catalog.find(i => i.id === id);
-    if (!item) return;
-    const qtyToAdd = state.qtyDrafts[id] || 1;
-    addItemToCart({
-      id: item.id,
-      name: item.name,
-      category: item.category,
-      unit: item.unit,
-      qty: qtyToAdd,
-      itemDate: ''
-    });
-    renderCatalog();
-  };
-
-  window.addItemToCart = function (entry) {
-    const existing = state.cart.find(c => c.id === entry.id && c.name === entry.name && (c.itemDate || '') === (entry.itemDate || ''));
-    if (existing) {
-      existing.qty = (Number(existing.qty) || 1) + (Number(entry.qty) || 1);
-    } else {
-      state.cart.push({
-        id: entry.id || ('CUSTOM-' + Date.now()),
-        name: entry.name,
-        category: entry.category || 'Разное',
-        unit: entry.unit || 'шт.',
-        qty: Number(entry.qty) || 1,
-        itemDate: entry.itemDate || ''
-      });
-    }
-    saveJSON(STORAGE_KEYS.cart, state.cart);
-    updateCartBadge();
-    showToast('Добавлено в корзину');
-  };
-
-  function renderCart() {
-    const listEl = $('cartItemsList');
-    const summaryEl = $('cartObjectBanner');
-    if (!listEl) return;
-
-    const activeObj = state.objects.find(o => o.id === state.selectedObjectId && !o.archived);
-    if (summaryEl) {
-      summaryEl.innerHTML = activeObj
-        ? `🏗️ Объект: <b>${escapeHTML(activeObj.name)}</b> (${escapeHTML(activeObj.foreman)})`
-        : '⚠️ <b>Объект не выбран!</b> Выберите объект перед отправкой заявки.';
-    }
-
-    if (state.cart.length === 0) {
-      listEl.innerHTML = '<div class="empty-state">Корзина пуста. Выберите материалы в каталоге.</div>';
-      return;
-    }
-
-    listEl.innerHTML = state.cart.map((item, idx) => `
-      <div class="cart-row">
-        <div class="cart-row-top">
-          <div>
-            <div class="cart-row-title">${escapeHTML(item.name)}</div>
-            <div class="cart-row-sub">${escapeHTML(item.category)} • ${item.qty} ${escapeHTML(item.unit)}</div>
-          </div>
-          <button class="del-btn" onclick="removeCartItem(${idx})">✕</button>
-        </div>
-        <div class="cart-date-row">
-          <div class="qty-box" style="height:32px;">
-            <button class="qty-btn" style="height:32px;width:30px;" onclick="updateCartQty(${idx}, -1)">−</button>
-            <span style="padding:0 10px;font-weight:700;font-size:13px;">${item.qty}</span>
-            <button class="qty-btn" style="height:32px;width:30px;" onclick="updateCartQty(${idx}, 1)">+</button>
-          </div>
-          <label style="font-size:11px;color:var(--muted);margin-left:auto;">📅 Дата:</label>
-          <input type="date" value="${escapeHTML(item.itemDate || '')}"
-                 style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 8px;font-size:13px;color-scheme:dark;"
-                 onchange="updateCartItemDate(${idx}, this.value)">
-        </div>
-      </div>
-    `).join('');
-
-    const customDateEl = $('cartCustomDate');
-    if (customDateEl) {
-      customDateEl.value = state.deliveryCustomDate;
-      customDateEl.style.display = state.deliveryMode === 'custom' ? 'block' : 'none';
-    }
-    document.querySelectorAll('.delivery-chip').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.mode === state.deliveryMode);
-    });
-  }
-
-  window.setDeliveryMode = function (mode) {
-    state.deliveryMode = mode;
-    renderCart();
-  };
-
-  window.setCustomDeliveryDate = function (val) {
-    state.deliveryCustomDate = val || getTomorrowISO();
-    renderCart();
-  };
-
-  window.updateCartQty = function (idx, delta) {
-    if (!state.cart[idx]) return;
-    const next = (Number(state.cart[idx].qty) || 1) + delta;
-    if (next <= 0) {
-      state.cart.splice(idx, 1);
-    } else {
-      state.cart[idx].qty = next;
-    }
-    saveJSON(STORAGE_KEYS.cart, state.cart);
-    updateCartBadge();
-    renderCart();
-  };
-
-  window.updateCartItemDate = function (idx, dateVal) {
-    if (!state.cart[idx]) return;
-    state.cart[idx].itemDate = dateVal;
-    saveJSON(STORAGE_KEYS.cart, state.cart);
-  };
-
-  window.removeCartItem = function (idx) {
-    state.cart.splice(idx, 1);
-    saveJSON(STORAGE_KEYS.cart, state.cart);
-    updateCartBadge();
-    renderCart();
-  };
-
-  window.submitOrderPayload = async function ({ items, deliveryDate, note, clearCartAfter = false }) {
-    const activeObj = state.objects.find(o => o.id === state.selectedObjectId && !o.archived);
-    if (!activeObj) {
-      showToast('⚠️ Сначала выберите объект!');
-      switchTab('menu');
-      return false;
-    }
-    if (!items || items.length === 0) {
-      showToast('Добавьте хотя бы одну позицию');
-      return false;
-    }
-
-    const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
-    const createdAt = new Date().toLocaleString('ru-RU', {
-      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
-    });
-
-    const itemsText = items.map((it, idx) => {
-      const dateSuffix = it.itemDate ? ` [на ${formatDateRU(it.itemDate)}]` : '';
-      return `${idx + 1}. ${it.name} — ${it.qty} ${it.unit}${dateSuffix}`;
-    }).join('\n');
-
-    const payload = {
-      event: 'new_order',
-      orderId,
-      createdAt,
-      objectId: activeObj.id,
-      objectName: activeObj.name,
-      foreman: activeObj.foreman || 'Ответственный',
-      deliveryDate: deliveryDate || getEffectiveDeliveryDate(),
-      note: note || '',
-      items,
-      itemsText
-    };
-
-    const orderRecord = {
-      id: orderId,
-      createdAt,
-      objectId: activeObj.id,
-      objectName: activeObj.name,
-      foreman: activeObj.foreman || 'Ответственный',
-      deliveryDate: payload.deliveryDate,
-      note: payload.note,
-      items,
-      itemsText,
-      status: 'new'
-    };
-
-    state.orders.unshift(orderRecord);
-    saveJSON(STORAGE_KEYS.orders, state.orders);
-
-    if (clearCartAfter) {
-      state.cart = [];
-      saveJSON(STORAGE_KEYS.cart, state.cart);
-      const noteEl = $('cartNote');
-      if (noteEl) noteEl.value = '';
-      updateCartBadge();
-    }
-
-    if (state.config.webhookUrl) {
-      try {
-        await fetch(state.config.webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+  if (config.ordersUrl) {
+    try {
+      const res = await fetch(config.ordersUrl + "&_t=" + Date.now());
+      if (res.ok) {
+        const rows = parseCSV(await res.text());
+        const remoteOrders = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.length < 6) continue;
+          remoteOrders.push({
+            orderId: r[0] || "ORD-" + i,
+            createdAt: r[1] || "",
+            objectId: r[2] || "",
+            objectName: r[3] || "",
+            foreman: r[4] || "",
+            deliveryDate: r[5] || "",
+            itemsText: r[6] || "",
+            note: r[7] || "",
+            status: r[8] || "Новая"
+          });
+        }
+        const localMap = new Map((state.orders || []).map(o => [o.orderId, o]));
+        remoteOrders.forEach(ro => {
+          const existing = localMap.get(ro.orderId);
+          localMap.set(ro.orderId, existing ? { ...ro, status: existing.status || ro.status } : ro);
         });
-      } catch (e) {}
-    }
-
-    showToast(`✅ Заявка ${orderId} отправлена`);
-    switchTab('orders');
-    return true;
-  };
-
-  window.submitCartOrder = async function () {
-    const noteEl = $('cartNote');
-    const note = (noteEl ? noteEl.value : '').trim();
-    const btn = $('submitOrderBtn');
-    if (btn) btn.disabled = true;
-    await submitOrderPayload({
-      items: [...state.cart],
-      deliveryDate: getEffectiveDeliveryDate(),
-      note,
-      clearCartAfter: true
-    });
-    if (btn) btn.disabled = false;
-  };
-
-  function findMatchingSuppliers(itemsText) {
-    const lowText = String(itemsText || '').toLowerCase();
-    return state.suppliers.filter(s => {
-      const cats = String(s.categories || '').toLowerCase().split(/[,;/]+/).map(x => x.trim()).filter(Boolean);
-      return cats.some(c => c.length >= 4 && lowText.includes(c.slice(0, 5)));
-    });
-  }
-
-  function renderOrders() {
-    const listEl = $('ordersList');
-    const filterBar = $('ordersFilterBar');
-    if (!listEl) return;
-
-    const isSupplyOrDirector = state.role === 'supply' || state.role === 'director';
-    if (filterBar) {
-      filterBar.style.display = isSupplyOrDirector ? 'flex' : 'none';
-    }
-
-    let list = state.orders;
-    if (isSupplyOrDirector && state.orderStatusFilter !== 'all') {
-      list = list.filter(o => (o.status || 'new') === state.orderStatusFilter);
-    }
-
-    if (list.length === 0) {
-      listEl.innerHTML = '<div class="empty-state">Заявок пока нет.</div>';
-      return;
-    }
-
-    listEl.innerHTML = list.map(ord => {
-      const st = ord.status || 'new';
-      const stLabel = st === 'delivered' ? '✅ Доставлено' : (st === 'in_progress' ? '🚚 В работе' : '🆕 Новая');
-      const matchedSups = isSupplyOrDirector ? findMatchingSuppliers(ord.itemsText) : [];
-
-      const supChipsHTML = matchedSups.length > 0 ? `
-        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">🏢 Подходящие поставщики (нажмите, чтобы скопировать заказ и открыть контакты):</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${matchedSups.map(s => `
-              <button class="date-chip" onclick="openSupplierFromOrder('${escapeHTML(s.id)}', '${escapeHTML(ord.id)}')">
-                🏢 ${escapeHTML(s.company)}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : '';
-
-      const actionsHTML = isSupplyOrDirector ? `
-        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
-          <button class="date-chip" onclick="setOrderStatus('${escapeHTML(ord.id)}', 'in_progress')">🚚 В работу</button>
-          <button class="date-chip" onclick="setOrderStatus('${escapeHTML(ord.id)}', 'delivered')">✅ Доставлено</button>
-          <button class="date-chip" onclick="copyOrderText('${escapeHTML(ord.id)}')">📋 Копировать</button>
-        </div>
-      ` : '';
-
-      return `
-        <div class="card-box">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-            <span style="font-weight:800;font-size:14px;">🏗️ ${escapeHTML(ord.objectName)}</span>
-            <span class="obj-badge-active" style="font-size:11px;">${stLabel}</span>
-          </div>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
-            👷 ${escapeHTML(ord.foreman)} • 📅 Поставка: <b style="color:var(--text);">${escapeHTML(ord.deliveryDate || 'Не указана')}</b>
-          </div>
-          <div style="font-size:13px;white-space:pre-line;line-height:1.45;">${escapeHTML(ord.itemsText)}</div>
-          ${ord.note ? `<div style="font-size:12px;color:#fdba74;margin-top:6px;">💬 ${escapeHTML(ord.note)}</div>` : ''}
-          ${supChipsHTML}
-          ${actionsHTML}
-        </div>
-      `;
-    }).join('');
-  }
-
-  window.setOrderStatusFilter = function (f) {
-    state.orderStatusFilter = f;
-    document.querySelectorAll('.order-filter-pill').forEach(p => {
-      p.classList.toggle('active', p.dataset.filter === f);
-    });
-    renderOrders();
-  };
-
-  window.setOrderStatus = function (orderId, status) {
-    const ord = state.orders.find(o => o.id === orderId);
-    if (!ord) return;
-    ord.status = status;
-    saveJSON(STORAGE_KEYS.orders, state.orders);
-    renderOrders();
-    showToast('Статус заявки обновлён');
-  };
-
-  window.copyOrderText = function (orderId) {
-    const ord = state.orders.find(o => o.id === orderId);
-    if (!ord) return;
-    const text = `Объект: ${ord.objectName}\nДата поставки: ${ord.deliveryDate}\n\n${ord.itemsText}`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).catch(() => {});
-    }
-    showToast('📋 Текст заявки скопирован');
-  };
-
-  function renderSuppliers() {
-    const listEl = $('suppliersList');
-    if (!listEl) return;
-
-    const q = state.supplierSearch.trim().toLowerCase();
-    const filtered = state.suppliers.filter(s =>
-      !q ||
-      s.company.toLowerCase().includes(q) ||
-      s.categories.toLowerCase().includes(q) ||
-      s.manager.toLowerCase().includes(q)
-    );
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = '<div class="empty-state">Список поставщиков пуст. Добавьте CSV-ссылку листа «Поставщики» в настройках ⚙️ (в режиме Директора).</div>';
-      return;
-    }
-
-    listEl.innerHTML = filtered.map(s => `
-      <div class="obj-card" onclick="openSupplierModal('${escapeHTML(s.id)}')">
-        <div class="obj-name">🏢 ${escapeHTML(s.company)}</div>
-        <div class="obj-foreman">📦 ${escapeHTML(s.categories || 'Разные материалы')}</div>
-        ${s.manager ? `<div class="obj-foreman">👤 Менеджер: ${escapeHTML(s.manager)}</div>` : ''}
-      </div>
-    `).join('');
-  }
-
-  window.onSupplierSearch = function (val) {
-    state.supplierSearch = val;
-    renderSuppliers();
-  };
-
-  window.openSupplierModal = function (supId) {
-    const s = state.suppliers.find(x => x.id === supId);
-    if (!s) return;
-    state.viewingSupplier = s;
-
-    setText('supModalCompany', s.company);
-    setText('supModalCategories', s.categories || 'Категории не указаны');
-    setText('supModalManager', s.manager || 'Не указан');
-    setText('supModalPhone', s.phone || 'Не указан');
-    setText('supModalMessenger', s.messenger || 'Не указан');
-
-    const callBtn = $('supCallBtn');
-    if (callBtn) {
-      if (s.phone) {
-        callBtn.href = `tel:${s.phone.replace(/[^+\d]/g, '')}`;
-        callBtn.style.display = 'block';
-      } else {
-        callBtn.style.display = 'none';
+        state.orders = Array.from(localMap.values());
+        saveState();
+        okCount++;
       }
+    } catch (e) {}
+  }
+
+  if (config.suppliersUrl) {
+    try {
+      const res = await fetch(config.suppliersUrl + "&_t=" + Date.now());
+      if (res.ok) {
+        const rows = parseCSV(await res.text());
+        const list = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || !r[0]) continue;
+          list.push({
+            company: r[0].trim(),
+            categories: (r[1] || "").trim(),
+            manager: (r[2] || "").trim(),
+            phone: (r[3] || "").trim(),
+            messenger: (r[4] || "").trim(),
+            note: (r[5] || "").trim()
+          });
+        }
+        suppliers = list;
+        okCount++;
+      }
+    } catch (e) {}
+  }
+
+  if (pill) {
+    if (catalog.length > 0) {
+      pill.textContent = `${catalog.length} поз.`;
+      pill.classList.remove("warn");
+    } else {
+      pill.textContent = "Нет CSV";
+      pill.classList.add("warn");
     }
+  }
 
-    const modal = $('supplierDetailModal');
-    if (modal) modal.classList.add('open');
+  renderAll();
+  if (forceToast) {
+    showToast(okCount > 0 ? "✅ Данные обновлены из Google Таблиц" : "⚠️ Проверьте ссылки CSV в настройках");
+  }
+}
+
+function renderAll() {
+  applyRoleUI();
+  updateTopBar();
+  renderObjects();
+  renderCatalog();
+  renderCart();
+  renderOrders();
+  renderSuppliers();
+  renderArchive();
+}
+
+function applyRoleUI() {
+  const role = state.role || "foreman";
+  const roleNames = {
+    foreman: "👷 Ответственный",
+    supply: "🚚 Снабженец",
+    director: "👔 Директор"
   };
+  const pill = document.getElementById("rolePillText");
+  if (pill) pill.textContent = roleNames[role] || roleNames.foreman;
 
-  window.closeSupplierModal = function () {
-    const modal = $('supplierDetailModal');
-    if (modal) modal.classList.remove('open');
-  };
+  const settingsBtn = document.getElementById("settingsBtn");
+  if (settingsBtn) {
+    settingsBtn.style.display = role === "director" ? "flex" : "none";
+  }
 
-  window.openSupplierFromOrder = function (supId, orderId) {
-    copyOrderText(orderId);
-    openSupplierModal(supId);
-  };
+  const navSuppliers = document.getElementById("nav-suppliers");
+  if (navSuppliers) {
+    navSuppliers.style.display = (role === "supply" || role === "director") ? "flex" : "none";
+  }
 
-  function renderArchive() {
-    const listEl = $('archiveList');
-    if (!listEl) return;
-    const archived = state.objects.filter(o => o.archived);
+  const navArchive = document.getElementById("nav-archive");
+  if (navArchive) {
+    navArchive.style.display = (role === "director" || role === "foreman") ? "flex" : "none";
+  }
+}
 
-    if (archived.length === 0) {
-      listEl.innerHTML = '<div class="empty-state">В архиве пока нет закрытых объектов.</div>';
-      return;
+function updateTopBar() {
+  const statusEl = document.getElementById("statusText");
+  const actionBtn = document.getElementById("statusActionBtn");
+  const obj = (state.objects || []).find(o => o.id === state.selectedObjectId && !o.archived);
+
+  if (statusEl) {
+    if (obj) {
+      statusEl.textContent = `✅ ${obj.name}`;
+      statusEl.className = "status-text active-obj";
+    } else {
+      statusEl.textContent = "⚠️ Объект не выбран";
+      statusEl.className = "status-text browse";
     }
+  }
+  if (actionBtn) {
+    actionBtn.textContent = obj ? "Сменить" : "Выбрать";
+  }
 
-    listEl.innerHTML = archived.map(obj => `
-      <div class="obj-card" onclick="openObjectDetail('${escapeHTML(obj.id)}')">
+  const badge = document.getElementById("cartBadge");
+  if (badge) {
+    const count = (state.cart || []).reduce((sum, it) => sum + (Number(it.qty) || 1), 0);
+    if (count > 0) {
+      badge.style.display = "flex";
+      badge.textContent = String(count);
+    } else {
+      badge.style.display = "none";
+    }
+  }
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+
+  const sec = document.getElementById("sec-" + tabId);
+  const nav = document.getElementById("nav-" + tabId);
+  if (sec) sec.classList.add("active");
+  if (nav) nav.classList.add("active");
+
+  if (tabId === "objects") renderObjects();
+  if (tabId === "catalog") renderCatalog();
+  if (tabId === "cart") renderCart();
+  if (tabId === "orders") renderOrders();
+  if (tabId === "suppliers") renderSuppliers();
+  if (tabId === "archive") renderArchive();
+}
+
+function handleCatalogNavClick() {
+  const catSec = document.getElementById("sec-catalog");
+  const isAlreadyOnCatalog = catSec && catSec.classList.contains("active");
+  if (isAlreadyOnCatalog && (activeCategory !== null || searchQuery !== "")) {
+    backToCategories();
+  } else {
+    switchTab("catalog");
+  }
+}
+
+function backToCategories() {
+  activeCategory = null;
+  activeSubcategory = "Все";
+  searchQuery = "";
+  const searchInput = document.getElementById("catalogSearchInput");
+  if (searchInput) searchInput.value = "";
+  renderCatalog();
+}
+
+function openRoleModal() {
+  pendingRole = null;
+  const listView = document.getElementById("roleSelectStep");
+  const pinView = document.getElementById("rolePinStep");
+  const pinInput = document.getElementById("rolePinInput");
+  if (listView) listView.style.display = "block";
+  if (pinView) pinView.style.display = "none";
+  if (pinInput) pinInput.value = "";
+
+  document.querySelectorAll(".role-card").forEach(c => {
+    c.classList.toggle("active", c.dataset.role === state.role);
+  });
+  openModal("roleModal");
+}
+
+function selectRole(role) {
+  if (role === "foreman") {
+    state.role = "foreman";
+    saveState();
+    closeModal("roleModal");
+    renderAll();
+    switchTab("objects");
+    showToast("👷 Режим: Ответственный");
+    return;
+  }
+  pendingRole = role;
+  const listView = document.getElementById("roleSelectStep");
+  const pinView = document.getElementById("rolePinStep");
+  const titleEl = document.getElementById("rolePinTitle");
+  const pinInput = document.getElementById("rolePinInput");
+  if (listView) listView.style.display = "none";
+  if (pinView) pinView.style.display = "block";
+  if (titleEl) {
+    titleEl.textContent = role === "supply" ? "Введите PIN для роли «Снабженец»" : "Введите PIN для роли «Директор»";
+  }
+  if (pinInput) pinInput.value = "";
+}
+
+function confirmRolePin() {
+  const pinInput = document.getElementById("rolePinInput");
+  const entered = (pinInput ? pinInput.value : "").trim();
+  const expected = pendingRole === "supply" ? (config.pinSupply || "1111") : (config.pinDirector || "2222");
+  if (entered !== expected) {
+    showToast("❌ Неверный PIN-код");
+    return;
+  }
+  state.role = pendingRole;
+  saveState();
+  closeModal("roleModal");
+  renderAll();
+  if (state.role === "supply") {
+    switchTab("orders");
+    showToast("🚚 Режим: Снабженец");
+  } else {
+    switchTab("objects");
+    showToast("👔 Режим: Директор");
+  }
+}
+
+function renderObjects() {
+  const container = document.getElementById("objectsList");
+  if (!container) return;
+  const activeObjs = (state.objects || []).filter(o => !o.archived);
+  if (activeObjs.length === 0) {
+    container.innerHTML = `<div class="empty-state">Активных объектов пока нет.<br>Нажмите кнопку выше, чтобы создать новый объект.</div>`;
+    return;
+  }
+  container.innerHTML = activeObjs.map(o => {
+    const isSel = o.id === state.selectedObjectId;
+    return `
+      <div class="obj-card ${isSel ? "selected" : ""}" onclick="openObjectDetail('${escapeHtml(o.id)}')">
         <div class="obj-card-top">
           <div>
-            <div class="obj-name">📦 ${escapeHTML(obj.name)}</div>
-            <div class="obj-foreman">👷 Ответственный: ${escapeHTML(obj.foreman || 'Не указан')}</div>
+            <div class="obj-name">🏗️ ${escapeHtml(o.name)}</div>
+            <div class="obj-foreman">👷 Ответственный: ${escapeHtml(o.foreman || "Не указан")}</div>
           </div>
-          ${state.role === 'director'
-            ? `<button class="date-chip" onclick="event.stopPropagation();restoreObject('${escapeHTML(obj.id)}')">↩ Вернуть</button>`
-            : ''}
+          ${isSel ? `<span class="obj-badge-active">✓ Выбран</span>` : ""}
         </div>
       </div>
-    `).join('');
+    `;
+  }).join("");
+}
+
+function openCreateObjectModal() {
+  const nameInp = document.getElementById("newObjName");
+  const foremanInp = document.getElementById("newObjForeman");
+  if (nameInp) {
+    nameInp.value = "";
+    nameInp.removeAttribute("placeholder");
+  }
+  if (foremanInp) {
+    foremanInp.value = "";
+    foremanInp.removeAttribute("placeholder");
+  }
+  openModal("createObjModal");
+}
+
+function createNewObject() {
+  const nameInp = document.getElementById("newObjName");
+  const foremanInp = document.getElementById("newObjForeman");
+  const name = (nameInp ? nameInp.value : "").trim();
+  const foreman = (foremanInp ? foremanInp.value : "").trim();
+
+  if (!name) {
+    showToast("⚠️ Укажите название / адрес объекта");
+    return;
+  }
+  if (!foreman) {
+    showToast("⚠️ Укажите ответственного");
+    return;
   }
 
-  window.restoreObject = function (objId) {
-    const obj = state.objects.find(o => o.id === objId);
-    if (!obj) return;
-    obj.archived = false;
-    saveJSON(STORAGE_KEYS.objects, state.objects);
-    renderAll();
-    showToast('Объект возвращён в активные');
+  const newObj = {
+    id: "OBJ-" + Math.floor(100000 + Math.random() * 900000),
+    name,
+    foreman,
+    archived: false,
+    remote: false,
+    createdAt: Date.now()
   };
 
-  window.openSettingsModal = function () {
-    if (state.role !== 'director') {
-      showToast('Настройки доступны только в режиме Директора');
-      return;
+  state.objects.unshift(newObj);
+  state.selectedObjectId = newObj.id;
+  saveState();
+
+  if (config.webhookUrl) {
+    fetch(config.webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        event: "new_object",
+        objectId: newObj.id,
+        objectName: newObj.name,
+        foreman: newObj.foreman,
+        createdAt: new Date().toLocaleString("ru-RU")
+      })
+    }).catch(() => {});
+  }
+
+  closeModal("createObjModal");
+  updateTopBar();
+  renderObjects();
+  backToCategories();
+  switchTab("catalog");
+  showToast(`✅ Объект «${newObj.name}» создан`);
+}
+
+function openObjectDetail(objId) {
+  const obj = (state.objects || []).find(o => o.id === objId);
+  if (!obj) return;
+  activeDetailObjId = obj.id;
+
+  const titleEl = document.getElementById("objDetailTitle");
+  const metaEl = document.getElementById("objDetailMeta");
+  const ordersEl = document.getElementById("objDetailOrders");
+  const archiveBtn = document.getElementById("objDetailArchiveBtn");
+
+  if (titleEl) titleEl.textContent = obj.name;
+  if (metaEl) metaEl.textContent = `Ответственный: ${obj.foreman || "Не указан"} • ID: ${obj.id}`;
+
+  const objOrders = (state.orders || []).filter(ord =>
+    ord.objectId === obj.id || (ord.objectName && ord.objectName.toLowerCase() === obj.name.toLowerCase())
+  );
+
+  if (ordersEl) {
+    if (objOrders.length === 0) {
+      ordersEl.innerHTML = `<div class="empty-state" style="padding:18px;">По этому объекту заявок пока нет.</div>`;
+    } else {
+      ordersEl.innerHTML = objOrders.map(ord => `
+        <div class="hist-card">
+          <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <strong style="font-size:12px;">${escapeHtml(ord.orderId)}</strong>
+            <span style="font-size:11px;color:#fdba74;">Поставка: ${escapeHtml(formatDateRu(ord.deliveryDate) || "Не указана")}</span>
+          </div>
+          <div style="font-size:12px;color:var(--text);white-space:pre-line;">${escapeHtml(ord.itemsText)}</div>
+        </div>
+      `).join("");
     }
-    const setVal = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
-    setVal('cfgCatalogUrl', state.config.catalogUrl);
-    setVal('cfgObjectsUrl', state.config.objectsUrl);
-    setVal('cfgOrdersUrl', state.config.ordersUrl);
-    setVal('cfgSuppliersUrl', state.config.suppliersUrl);
-    setVal('cfgWebhookUrl', state.config.webhookUrl);
-    setVal('cfgPinSupply', state.config.pinSupply);
-    setVal('cfgPinDirector', state.config.pinDirector);
+  }
 
-    const modal = $('settingsModal');
-    if (modal) modal.classList.add('open');
+  if (archiveBtn) {
+    archiveBtn.style.display = (state.role === "director" && !obj.archived) ? "block" : "none";
+  }
+
+  openModal("objDetailModal");
+}
+
+function selectObjectForPurchase() {
+  if (!activeDetailObjId) return;
+  state.selectedObjectId = activeDetailObjId;
+  saveState();
+  closeModal("objDetailModal");
+  updateTopBar();
+  renderObjects();
+  backToCategories();
+  switchTab("catalog");
+  const obj = (state.objects || []).find(o => o.id === activeDetailObjId);
+  if (obj) showToast(`✅ Выбран объект: ${obj.name}`);
+}
+
+function archiveCurrentDetailObject() {
+  if (!activeDetailObjId) return;
+  const obj = (state.objects || []).find(o => o.id === activeDetailObjId);
+  if (!obj) return;
+  obj.archived = true;
+  if (state.selectedObjectId === obj.id) {
+    state.selectedObjectId = null;
+  }
+  saveState();
+  closeModal("objDetailModal");
+  renderAll();
+  showToast(`📦 Объект «${obj.name}» отправлен в архив`);
+}
+
+function onCatalogSearch(val) {
+  searchQuery = (val || "").trim().toLowerCase();
+  renderCatalog();
+}
+
+function getAllCategories() {
+  const map = new Map();
+  map.set("Двери", 2);
+  map.set("Спецтехника", 1);
+  catalog.forEach(item => {
+    map.set(item.category, (map.get(item.category) || 0) + 1);
+  });
+  return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
+}
+
+function selectCategory(catName) {
+  activeCategory = catName;
+  activeSubcategory = "Все";
+  renderCatalog();
+}
+
+function selectSubcategory(subName) {
+  activeSubcategory = subName;
+  renderCatalog();
+}
+
+function renderCatalog() {
+  const gridEl = document.getElementById("catGrid");
+  const itemsWrap = document.getElementById("catItemsWrap");
+  const backBar = document.getElementById("catBackBar");
+  const titleEl = document.getElementById("activeCatTitle");
+  const subRow = document.getElementById("subcatRow");
+  const listEl = document.getElementById("itemsList");
+
+  if (!gridEl || !itemsWrap) return;
+
+  if (!activeCategory && !searchQuery) {
+    gridEl.style.display = "grid";
+    itemsWrap.style.display = "none";
+    if (backBar) backBar.style.display = "none";
+
+    const cats = getAllCategories();
+    gridEl.innerHTML = cats.map(c => {
+      const st = CAT_STYLES[c.name] || { icon: "📦", bg: "var(--card)", border: "var(--border)", accent: "var(--muted)" };
+      return `
+        <div class="cat-card" style="--cat-bg:${st.bg};--cat-border:${st.border};--cat-accent:${st.accent};" onclick="selectCategory('${escapeHtml(c.name)}')">
+          <div class="cat-card-icon">${st.icon}</div>
+          <div class="cat-card-title">${escapeHtml(c.name)}</div>
+          <div class="cat-card-count">${c.count} поз.</div>
+        </div>
+      `;
+    }).join("");
+    return;
+  }
+
+  gridEl.style.display = "none";
+  itemsWrap.style.display = "block";
+  if (backBar) backBar.style.display = "flex";
+
+  if (searchQuery) {
+    if (titleEl) titleEl.textContent = `Поиск: «${searchQuery}»`;
+    if (subRow) subRow.innerHTML = "";
+    const filtered = catalog.filter(it =>
+      it.name.toLowerCase().includes(searchQuery) ||
+      it.category.toLowerCase().includes(searchQuery) ||
+      it.subcategory.toLowerCase().includes(searchQuery)
+    );
+    if (listEl) {
+      listEl.innerHTML = filtered.length > 0
+        ? filtered.map(renderCatalogItemCard).join("")
+        : `<div class="empty-state">По запросу «${escapeHtml(searchQuery)}» ничего не найдено.</div>`;
+    }
+    return;
+  }
+
+  if (titleEl) titleEl.textContent = activeCategory;
+
+  let specialHtml = "";
+  if (typeof window.getSpecialCardsForCategory === "function") {
+    specialHtml = window.getSpecialCardsForCategory(activeCategory);
+  }
+
+  const catItems = catalog.filter(it => it.category === activeCategory);
+  const subs = ["Все", ...Array.from(new Set(catItems.map(it => it.subcategory).filter(Boolean)))];
+
+  if (subRow) {
+    if (subs.length > 2) {
+      subRow.innerHTML = subs.map(s => `
+        <button type="button" class="pill ${activeSubcategory === s ? "active" : ""}" onclick="selectSubcategory('${escapeHtml(s)}')">${escapeHtml(s)}</button>
+      `).join("");
+    } else {
+      subRow.innerHTML = "";
+    }
+  }
+
+  const visibleItems = activeSubcategory === "Все"
+    ? catItems
+    : catItems.filter(it => it.subcategory === activeSubcategory);
+
+  if (listEl) {
+    const itemsHtml = visibleItems.map(renderCatalogItemCard).join("");
+    listEl.innerHTML = (specialHtml + itemsHtml) || `<div class="empty-state">В этой категории пока нет позиций.</div>`;
+  }
+}
+
+function renderCatalogItemCard(item) {
+  const currentQty = itemQtyMap[item.id] || 1;
+  const inCartItem = (state.cart || []).find(c => c.id === item.id);
+  const inCartQty = inCartItem ? inCartItem.qty : 0;
+
+  return `
+    <div class="item-card">
+      <div>
+        <div class="item-name">${escapeHtml(item.name)}</div>
+        <div class="item-meta">${escapeHtml(item.subcategory)} • ${escapeHtml(item.unit)}</div>
+      </div>
+      <div class="item-controls">
+        <div class="qty-box">
+          <button type="button" class="qty-btn" onclick="changeCardQty('${escapeHtml(item.id)}', -1)">−</button>
+          <input type="number" class="qty-input" id="qty-${escapeHtml(item.id)}" value="${currentQty}" min="1" onchange="setCardQty('${escapeHtml(item.id)}', this.value)">
+          <button type="button" class="qty-btn" onclick="changeCardQty('${escapeHtml(item.id)}', 1)">+</button>
+        </div>
+        <button type="button" class="add-btn ${inCartQty > 0 ? "in-cart" : ""}" onclick="addCatalogItemToCart('${escapeHtml(item.id)}')">
+          ${inCartQty > 0 ? `✓ В корзине (${inCartQty})` : "+ В корзину"}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function changeCardQty(itemId, delta) {
+  const cur = itemQtyMap[itemId] || 1;
+  const next = Math.max(1, cur + delta);
+  itemQtyMap[itemId] = next;
+  const inp = document.getElementById("qty-" + itemId);
+  if (inp) inp.value = next;
+}
+
+function setCardQty(itemId, val) {
+  const num = Math.max(1, parseInt(val, 10) || 1);
+  itemQtyMap[itemId] = num;
+}
+
+function addCatalogItemToCart(itemId) {
+  const item = catalog.find(it => it.id === itemId);
+  if (!item) return;
+  const addQty = itemQtyMap[itemId] || 1;
+  addToCart({
+    id: item.id,
+    name: item.name,
+    category: item.category,
+    unit: item.unit,
+    qty: addQty,
+    deliveryDate: state.cartDeliveryDate || getOffsetDateISO(1)
+  });
+  renderCatalog();
+}
+
+function addToCart(entry) {
+  if (!state.cart) state.cart = [];
+  const existing = state.cart.find(c => c.id === entry.id && c.name === entry.name);
+  if (existing) {
+    existing.qty = Number(existing.qty || 0) + Number(entry.qty || 1);
+    if (entry.deliveryDate) existing.deliveryDate = entry.deliveryDate;
+  } else {
+    state.cart.push({
+      id: entry.id || "CUSTOM-" + Date.now(),
+      name: entry.name,
+      category: entry.category || "Материалы",
+      unit: entry.unit || "шт.",
+      qty: Number(entry.qty) || 1,
+      deliveryDate: entry.deliveryDate || state.cartDeliveryDate || getOffsetDateISO(1)
+    });
+  }
+  saveState();
+  updateTopBar();
+  showToast(`✅ Добавлено: ${entry.name}`);
+}
+
+function setCartDateMode(mode) {
+  state.cartDateMode = mode;
+  if (mode === "today") {
+    state.cartDeliveryDate = getOffsetDateISO(0);
+  } else if (mode === "tomorrow") {
+    state.cartDeliveryDate = getOffsetDateISO(1);
+  }
+  (state.cart || []).forEach(it => {
+    it.deliveryDate = state.cartDeliveryDate;
+  });
+  saveState();
+  renderCart();
+}
+
+function onCartCustomDateChange(val) {
+  if (!val) return;
+  state.cartDateMode = "custom";
+  state.cartDeliveryDate = val;
+  (state.cart || []).forEach(it => {
+    it.deliveryDate = val;
+  });
+  saveState();
+  renderCart();
+}
+
+function updateCartItemDate(idx, val) {
+  if (!state.cart || !state.cart[idx] || !val) return;
+  state.cart[idx].deliveryDate = val;
+  saveState();
+  renderCart();
+}
+
+function updateCartItemQty(idx, delta) {
+  if (!state.cart || !state.cart[idx]) return;
+  const next = (Number(state.cart[idx].qty) || 1) + delta;
+  if (next <= 0) {
+    state.cart.splice(idx, 1);
+  } else {
+    state.cart[idx].qty = next;
+  }
+  saveState();
+  updateTopBar();
+  renderCart();
+}
+
+function removeCartItem(idx) {
+  if (!state.cart) return;
+  state.cart.splice(idx, 1);
+  saveState();
+  updateTopBar();
+  renderCart();
+}
+
+function renderCart() {
+  const listEl = document.getElementById("cartList");
+  const footerEl = document.getElementById("cartFooter");
+  const dateInp = document.getElementById("cartDeliveryDateInput");
+  if (!listEl) return;
+
+  document.querySelectorAll(".cart-date-chip").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.mode === (state.cartDateMode || "tomorrow"));
+  });
+  if (dateInp) {
+    dateInp.value = state.cartDeliveryDate || getOffsetDateISO(1);
+  }
+
+  if (!state.cart || state.cart.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Корзина пуста.<br>Добавьте материалы, двери или спецтехнику из каталога.</div>`;
+    if (footerEl) footerEl.style.display = "none";
+    return;
+  }
+
+  if (footerEl) footerEl.style.display = "block";
+
+  listEl.innerHTML = state.cart.map((it, idx) => `
+    <div class="cart-row">
+      <div class="cart-row-top">
+        <div>
+          <div class="cart-row-title">${escapeHtml(it.name)}</div>
+          <div class="cart-row-sub">${escapeHtml(it.category || "")} • ${escapeHtml(it.unit)}</div>
+        </div>
+        <button type="button" class="del-btn" onclick="removeCartItem(${idx})">✕</button>
+      </div>
+      <div class="item-controls" style="margin-top:8px;">
+        <div class="qty-box">
+          <button type="button" class="qty-btn" onclick="updateCartItemQty(${idx}, -1)">−</button>
+          <input type="text" class="qty-input" value="${it.qty}" readonly>
+          <button type="button" class="qty-btn" onclick="updateCartItemQty(${idx}, 1)">+</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:11px;color:var(--muted);">📅 Дата:</span>
+          <input type="date" value="${escapeHtml(it.deliveryDate || state.cartDeliveryDate || "")}" onchange="updateCartItemDate(${idx}, this.value)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:5px 8px;font-size:14px;color-scheme:dark;">
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function submitCartOrder() {
+  if (!state.cart || state.cart.length === 0) {
+    showToast("⚠️ Корзина пуста");
+    return;
+  }
+  const obj = (state.objects || []).find(o => o.id === state.selectedObjectId && !o.archived);
+  if (!obj) {
+    showToast("⚠️ Сначала выберите объект в Меню");
+    switchTab("objects");
+    return;
+  }
+
+  const noteInp = document.getElementById("cartNoteInput");
+  const note = (noteInp ? noteInp.value : "").trim();
+  const mainDate = state.cartDeliveryDate || getOffsetDateISO(1);
+
+  const itemsFormatted = state.cart.map((it, i) => {
+    const dStr = it.deliveryDate ? ` [на ${formatDateRu(it.deliveryDate)}]` : "";
+    return `${i + 1}. ${it.name} — ${it.qty} ${it.unit}${dStr}`;
+  }).join("\n");
+
+  const orderPayload = {
+    event: "new_order",
+    orderId: "ORD-" + Math.floor(100000 + Math.random() * 900000),
+    createdAt: new Date().toLocaleString("ru-RU"),
+    objectId: obj.id,
+    objectName: obj.name,
+    foreman: obj.foreman || "",
+    deliveryDate: formatDateRu(mainDate),
+    note: note,
+    itemsCount: state.cart.length,
+    items: state.cart.map(it => ({
+      id: it.id,
+      name: it.name,
+      category: it.category,
+      qty: it.qty,
+      unit: it.unit,
+      deliveryDate: formatDateRu(it.deliveryDate || mainDate)
+    })),
+    itemsText: itemsFormatted,
+    status: "Новая"
   };
 
-  window.closeSettingsModal = function () {
-    const modal = $('settingsModal');
-    if (modal) modal.classList.remove('open');
-  };
+  const btn = document.getElementById("submitOrderBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ Отправка заявки...";
+  }
 
-  window.saveSettings = function () {
-    const getVal = (id, fallback) => {
-      const el = $(id);
-      return el ? el.value.trim() : fallback;
-    };
-    state.config = {
-      catalogUrl: getVal('cfgCatalogUrl', DEFAULT_CONFIG.catalogUrl),
-      objectsUrl: getVal('cfgObjectsUrl', DEFAULT_CONFIG.objectsUrl),
-      ordersUrl: getVal('cfgOrdersUrl', ''),
-      suppliersUrl: getVal('cfgSuppliersUrl', ''),
-      webhookUrl: getVal('cfgWebhookUrl', DEFAULT_CONFIG.webhookUrl),
-      pinSupply: getVal('cfgPinSupply', '1111') || '1111',
-      pinDirector: getVal('cfgPinDirector', '2222') || '2222'
-    };
-    saveJSON(STORAGE_KEYS.config, state.config);
-    closeSettingsModal();
-    syncAllData(true);
-  };
-
-  window.resetAppCache = function () {
-    localStorage.removeItem(STORAGE_KEYS.objects);
-    localStorage.removeItem(STORAGE_KEYS.selectedObj);
-    state.objects = [];
-    state.selectedObjectId = '';
-    closeSettingsModal();
-    syncAllData(true);
-  };
-
-  function renderAll() {
+  try {
+    if (config.webhookUrl) {
+      await fetch(config.webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(orderPayload)
+      });
+    }
+    state.orders.unshift(orderPayload);
+    state.cart = [];
+    if (noteInp) noteInp.value = "";
+    saveState();
     updateTopBar();
-    renderObjects();
-    renderCatalog();
     renderCart();
     renderOrders();
-    renderSuppliers();
-    renderArchive();
+    showToast("✅ Заявка отправлена в снабжение!");
+    switchTab("orders");
+  } catch (e) {
+    showToast("❌ Ошибка отправки, проверьте интернет");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "🚀 Отправить заявку в снабжение";
+    }
+  }
+}
+
+function setOrderStatusFilter(st) {
+  orderStatusFilter = st;
+  renderOrders();
+}
+
+function changeOrderStatus(orderId, newStatus) {
+  const ord = (state.orders || []).find(o => o.orderId === orderId);
+  if (!ord) return;
+  ord.status = newStatus;
+  saveState();
+  renderOrders();
+  showToast(`Статус: ${newStatus}`);
+}
+
+function copyOrderForSupplier(orderId, companyName) {
+  const ord = (state.orders || []).find(o => o.orderId === orderId);
+  if (!ord) return;
+  const text = `Заявка ${ord.orderId}\nОбъект: ${ord.objectName}\nДата поставки: ${ord.deliveryDate || "Не указана"}\n\n${ord.itemsText}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+  if (companyName) {
+    const sup = suppliers.find(s => s.company === companyName);
+    if (sup) {
+      showToast(`📋 Текст скопирован! Открываю контакты ${sup.company}`);
+      openSupplierModal(sup.company);
+      return;
+    }
+  }
+  showToast("📋 Текст заявки скопирован для поставщика");
+}
+
+function findMatchingSuppliersForOrder(ord) {
+  if (!suppliers || suppliers.length === 0) return [];
+  const cats = new Set((ord.items || []).map(i => (i.category || "").toLowerCase()).filter(Boolean));
+  const textLower = (ord.itemsText || "").toLowerCase();
+  return suppliers.filter(s => {
+    const sc = (s.categories || "").toLowerCase();
+    if (!sc) return false;
+    for (const c of cats) {
+      if (sc.includes(c) || c.includes(sc)) return true;
+    }
+    return sc.split(",").some(part => {
+      const p = part.trim();
+      return p.length > 3 && textLower.includes(p);
+    });
+  });
+}
+
+function renderOrders() {
+  const listEl = document.getElementById("ordersList");
+  const filterRow = document.getElementById("ordersFilterRow");
+  if (!listEl) return;
+
+  const isSupplyOrDir = state.role === "supply" || state.role === "director";
+
+  if (filterRow) {
+    filterRow.style.display = isSupplyOrDir ? "flex" : "none";
+    filterRow.querySelectorAll(".pill").forEach(p => {
+      p.classList.toggle("active", p.dataset.status === orderStatusFilter);
+    });
   }
 
-  window.SMApp = {
-    state,
-    addItemToCart,
-    submitOrderPayload,
-    formatDateRU,
-    getTomorrowISO,
-    showToast
-  };
+  let list = state.orders || [];
+  if (isSupplyOrDir && orderStatusFilter !== "Все") {
+    list = list.filter(o => (o.status || "Новая") === orderStatusFilter);
+  }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    applyRole(state.role, false);
-    syncAllData(false);
-  });
-})();
+  if (list.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Заявок пока нет.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = list.map(ord => {
+    const st = ord.status || "Новая";
+    const matchedSups = isSupplyOrDir ? findMatchingSuppliersForOrder(ord) : [];
+    const supButtons = matchedSups.length > 0
+      ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+           <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">🏢 Подходящие поставщики:</div>
+           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+             ${matchedSups.map(s => `<button type="button" class="pill" onclick="copyOrderForSupplier('${escapeHtml(ord.orderId)}','${escapeHtml(s.company)}')">${escapeHtml(s.company)}</button>`).join("")}
+           </div>
+         </div>`
+      : "";
+
+    const supplyControls = isSupplyOrDir
+      ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;">
+           <button type="button" class="pill" onclick="copyOrderForSupplier('${escapeHtml(ord.orderId)}','')">📋 Копировать</button>
+           ${st !== "В работе" ? `<button type="button" class="pill" onclick="changeOrderStatus('${escapeHtml(ord.orderId)}','В работе')">🚚 В работу</button>` : ""}
+           ${st !== "Доставлено" ? `<button type="button" class="pill" onclick="changeOrderStatus('${escapeHtml(ord.orderId)}','Доставлено')">✅ Доставлено</button>` : ""}
+         </div>`
+      : "";
+
+    return `
+      <div class="card-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <strong style="font-size:13px;">${escapeHtml(ord.orderId)} • ${escapeHtml(ord.objectName)}</strong>
+          <span class="obj-badge-active">${escapeHtml(st)}</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
+          👷 ${escapeHtml(ord.foreman || "—")} • 📅 Поставка: <strong style="color:#fdba74;">${escapeHtml(ord.deliveryDate || "Не указана")}</strong>
+        </div>
+        <div style="font-size:13px;white-space:pre-line;line-height:1.45;">${escapeHtml(ord.itemsText)}</div>
+        ${ord.note ? `<div style="font-size:12px;color:#fbbf24;margin-top:6px;">💬 ${escapeHtml(ord.note)}</div>` : ""}
+        ${supButtons}
+        ${supplyControls}
+      </div>
+    `;
+  }).join("");
+}
+
+function onSupplierSearch(val) {
+  supplierSearch = (val || "").trim().toLowerCase();
+  renderSuppliers();
+}
+
+function renderSuppliers() {
+  const listEl = document.getElementById("suppliersList");
+  if (!listEl) return;
+
+  if (!suppliers || suppliers.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Список поставщиков пуст.<br>Директор может подключить CSV-ссылку листа «Поставщики» в настройках ⚙️.</div>`;
+    return;
+  }
+
+  const filtered = supplierSearch
+    ? suppliers.filter(s =>
+        s.company.toLowerCase().includes(supplierSearch) ||
+        s.categories.toLowerCase().includes(supplierSearch) ||
+        s.manager.toLowerCase().includes(supplierSearch)
+      )
+    : suppliers;
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Поставщики не найдены.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(s => `
+    <div class="obj-card" onclick="openSupplierModal('${escapeHtml(s.company)}')">
+      <div class="obj-card-top">
+        <div>
+          <div class="obj-name">🏢 ${escapeHtml(s.company)}</div>
+          <div class="obj-foreman">${escapeHtml(s.categories || "Общие поставки")}</div>
+        </div>
+        <span style="font-size:12px;color:#fdba74;font-weight:700;">Контакты →</span>
+      </div>
+    </div>
+  `).join("");
+}
+
+function openSupplierModal(companyName) {
+  const sup = suppliers.find(s => s.company === companyName);
+  if (!sup) return;
+  const titleEl = document.getElementById("supModalTitle");
+  const bodyEl = document.getElementById("supModalBody");
+  if (titleEl) titleEl.textContent = sup.company;
+
+  const cleanPhone = (sup.phone || "").replace(/[^\d+]/g, "");
+  const msgRaw = (sup.messenger || "").trim();
+  let msgLink = "";
+  if (msgRaw.startsWith("http")) {
+    msgLink = msgRaw;
+  } else if (msgRaw.startsWith("@")) {
+    msgLink = `https://t.me/${msgRaw.slice(1)}`;
+  } else if (msgRaw.toLowerCase().includes("viber") && cleanPhone) {
+    msgLink = `viber://chat?number=${encodeURIComponent(cleanPhone)}`;
+  } else if (cleanPhone) {
+    msgLink = `https://t.me/${cleanPhone}`;
+  }
+
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      <div class="card-box">
+        <div style="font-size:12px;color:var(--muted);">Категории:</div>
+        <div style="font-size:14px;font-weight:700;margin-bottom:10px;">${escapeHtml(sup.categories || "Не указаны")}</div>
+        <div style="font-size:12px;color:var(--muted);">Менеджер:</div>
+        <div style="font-size:14px;font-weight:700;margin-bottom:10px;">${escapeHtml(sup.manager || "Не указан")}</div>
+        <div style="font-size:12px;color:var(--muted);">Телефон:</div>
+        <div style="font-size:15px;font-weight:800;margin-bottom:10px;">${escapeHtml(sup.phone || "Не указан")}</div>
+        <div style="font-size:12px;color:var(--muted);">Мессенджер:</div>
+        <div style="font-size:14px;font-weight:700;">${escapeHtml(sup.messenger || "Не указан")}</div>
+        ${sup.note ? `<div style="font-size:12px;color:#fbbf24;margin-top:8px;">💬 ${escapeHtml(sup.note)}</div>` : ""}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${cleanPhone ? `<a href="tel:${escapeHtml(cleanPhone)}" class="btn-primary" style="text-align:center;text-decoration:none;">📞 Позвонить менеджеру</a>` : ""}
+        ${msgLink ? `<a href="${escapeHtml(msgLink)}" target="_blank" class="btn-secondary" style="text-align:center;text-decoration:none;">💬 Открыть мессенджер</a>` : ""}
+      </div>
+    `;
+  }
+  openModal("supplierModal");
+}
+
+function renderArchive() {
+  const listEl = document.getElementById("archiveList");
+  if (!listEl) return;
+  const archived = (state.objects || []).filter(o => o.archived);
+  if (archived.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Архив объектов пуст.</div>`;
+    return;
+  }
+  listEl.innerHTML = archived.map(o => `
+    <div class="obj-card" onclick="openObjectDetail('${escapeHtml(o.id)}')">
+      <div class="obj-card-top">
+        <div>
+          <div class="obj-name">📦 ${escapeHtml(o.name)}</div>
+          <div class="obj-foreman">👷 Ответственный: ${escapeHtml(o.foreman || "Не указан")}</div>
+        </div>
+        ${state.role === "director" ? `<button type="button" class="pill" onclick="event.stopPropagation();restoreObject('${escapeHtml(o.id)}')">Вернуть</button>` : ""}
+      </div>
+    </div>
+  `).join("");
+}
+
+function restoreObject(objId) {
+  const obj = (state.objects || []).find(o => o.id === objId);
+  if (!obj) return;
+  obj.archived = false;
+  saveState();
+  renderAll();
+  showToast(`✅ Объект «${obj.name}» возвращён в работу`);
+}
+
+function openSettingsModal() {
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v || "";
+  };
+  setVal("cfgCatalogUrl", config.catalogUrl);
+  setVal("cfgObjectsUrl", config.objectsUrl);
+  setVal("cfgOrdersUrl", config.ordersUrl);
+  setVal("cfgSuppliersUrl", config.suppliersUrl);
+  setVal("cfgWebhookUrl", config.webhookUrl);
+  setVal("cfgPinSupply", config.pinSupply);
+  setVal("cfgPinDirector", config.pinDirector);
+  openModal("settingsModal");
+}
+
+function saveSettings() {
+  const getVal = id => {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : "";
+  };
+  config.catalogUrl = getVal("cfgCatalogUrl") || DEFAULT_CONFIG.catalogUrl;
+  config.objectsUrl = getVal("cfgObjectsUrl") || DEFAULT_CONFIG.objectsUrl;
+  config.ordersUrl = getVal("cfgOrdersUrl");
+  config.suppliersUrl = getVal("cfgSuppliersUrl");
+  config.webhookUrl = getVal("cfgWebhookUrl") || DEFAULT_CONFIG.webhookUrl;
+  config.pinSupply = getVal("cfgPinSupply") || "1111";
+  config.pinDirector = getVal("cfgPinDirector") || "2222";
+  saveConfigToStorage();
+  closeModal("settingsModal");
+  syncAllData(true);
+}
+
+function forceClearCache() {
+  localStorage.removeItem(CONFIG_KEY);
+  localStorage.removeItem(STATE_KEY);
+  config = Object.assign({}, DEFAULT_CONFIG);
+  state = loadState();
+  closeModal("settingsModal");
+  syncAllData(true);
+}
+
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add("open");
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove("open");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (window.Telegram && window.Telegram.WebApp) {
+    try {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    } catch (e) {}
+  }
+  renderAll();
+  syncAllData(false);
+});

@@ -1,3 +1,4 @@
+/* Stroymarket Styles v5 - Full iPhone Safari & 3-Role UI */
 :root {
   --bg: #0b1120;
   --surface: #111827;
@@ -9,6 +10,7 @@
   --accent: #f97316;
   --accent-hover: #ea580c;
   --accent-glow: rgba(249, 115, 22, 0.22);
+  --brand-red: #991b1b;
   --green: #16a34a;
   --green-bright: #22c55e;
   --green-bg: rgba(22, 163, 74, 0.16);
@@ -28,7 +30,7 @@
 html, body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 14px;
   line-height: 1.4;
   min-height: 100vh;
@@ -37,8 +39,8 @@ html, body {
 }
 
 body {
-  padding-top: calc(116px + var(--safe-top));
-  padding-bottom: calc(84px + var(--safe-bottom));
+  padding-top: calc(118px + var(--safe-top));
+  padding-bottom: calc(86px + var(--safe-bottom));
 }
 
 .topbar {
@@ -56,87 +58,51 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 15px;
+  gap: 8px;
+  font-size: 16px;
   font-weight: 800;
-  min-width: 0;
+  letter-spacing: -0.2px;
 }
 
-.brand span:last-child {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.home-pill {
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 700;
-  padding: 6px 9px;
-  border-radius: 10px;
-  cursor: pointer;
-  white-space: nowrap;
+.brand-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   flex-shrink: 0;
-  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.3s ease;
-}
-
-.home-pill:active {
-  transform: scale(0.96);
-  background: var(--card-hover);
-}
-
-.badge-snab {
-  background: var(--accent);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 900;
-  padding: 2px 5px;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-
-.top-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
+  display: block;
 }
 
 .role-pill {
-  background: rgba(249, 115, 22, 0.14);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--card);
   border: 1px solid rgba(249, 115, 22, 0.45);
-  color: #fdba74;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 5px 8px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.28s ease;
 }
 
-.role-pill.role-supply {
-  background: rgba(59, 130, 246, 0.16);
-  border-color: rgba(59, 130, 246, 0.5);
-  color: #93c5fd;
-}
-
-.role-pill.role-director {
-  background: rgba(168, 85, 247, 0.16);
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #d8b4fe;
-}
-
 .role-pill:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
+  background: var(--card-hover);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .sync-pill {
@@ -145,7 +111,7 @@ body {
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
-  padding: 5px 8px;
+  padding: 5px 9px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
@@ -160,15 +126,14 @@ body {
   background: var(--card);
   border: 1px solid var(--border);
   color: var(--text);
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 15px;
   cursor: pointer;
-  flex-shrink: 0;
 }
 
 .status-bar {
@@ -261,7 +226,7 @@ body {
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(249, 115, 22, 0.28);
-  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.3s ease;
+  transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.28s ease;
 }
 
 .btn-primary:active {
@@ -284,7 +249,7 @@ body {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.3s ease;
+  transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.28s ease;
 }
 
 .btn-secondary:active {
@@ -302,48 +267,8 @@ body {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.3s ease;
 }
 
-.btn-danger-outline:active {
-  transform: scale(0.98);
-  background: rgba(220, 38, 38, 0.22);
-}
-
-/* ==================== ВЫБОР РОЛИ ==================== */
-.role-card {
-  background: var(--card);
-  border: 1.5px solid var(--border);
-  border-radius: 13px;
-  padding: 13px 14px;
-  margin-bottom: 9px;
-  cursor: pointer;
-  transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.28s ease, background-color 0.28s ease;
-}
-
-.role-card:active {
-  transform: scale(0.98);
-  background: var(--card-hover);
-}
-
-.role-card.active {
-  border-color: var(--accent);
-  background: linear-gradient(145deg, rgba(249, 115, 22, 0.14), var(--card));
-}
-
-.role-card-title {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text);
-}
-
-.role-card-desc {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 3px;
-}
-
-/* ==================== ОБЪЕКТЫ ==================== */
 .obj-card {
   background: var(--card);
   border: 1.5px solid var(--border);
@@ -352,7 +277,7 @@ body {
   margin-bottom: 10px;
   cursor: pointer;
   user-select: none;
-  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.3s ease, background-color 0.3s ease;
+  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.3s ease;
 }
 
 .obj-card:active {
@@ -398,7 +323,6 @@ body {
   flex-shrink: 0;
 }
 
-/* ==================== КАТАЛОГ ==================== */
 .search-box {
   width: 100%;
   height: 44px;
@@ -435,7 +359,7 @@ body {
   flex-direction: column;
   justify-content: space-between;
   min-height: 86px;
-  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .cat-card:active {
@@ -485,7 +409,7 @@ body {
   border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.28s ease;
+  transition: background-color 0.25s ease;
 }
 
 .pill.active {
@@ -575,7 +499,7 @@ body {
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  transition: background-color 0.28s ease;
+  transition: background-color 0.25s ease;
 }
 
 .add-btn.in-cart {
@@ -584,7 +508,6 @@ body {
   box-shadow: 0 2px 10px rgba(22, 163, 74, 0.35);
 }
 
-/* ==================== КОРЗИНА И ДАТЫ ==================== */
 .card-box {
   background: var(--card);
   border: 1px solid var(--border);
@@ -646,7 +569,6 @@ body {
   padding: 7px 11px;
   border-radius: 9px;
   cursor: pointer;
-  transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
 .date-chip.active {
@@ -667,13 +589,22 @@ body {
   flex-shrink: 0;
 }
 
-/* ==================== ЗАЯВКИ И СТАТУСЫ СНАБЖЕНЦА ==================== */
-.order-card {
+.role-card {
   background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 13px;
-  margin-bottom: 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  margin-bottom: 9px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.role-card.active {
+  border-color: var(--accent);
+  background: rgba(249, 115, 22, 0.12);
 }
 
 .status-badge {
@@ -682,24 +613,21 @@ body {
   font-weight: 800;
   padding: 3px 8px;
   border-radius: 999px;
-}
-
-.status-badge.new {
   background: rgba(249, 115, 22, 0.16);
-  border: 1px solid rgba(249, 115, 22, 0.5);
   color: #fdba74;
+  border: 1px solid rgba(249, 115, 22, 0.4);
 }
 
 .status-badge.work {
-  background: rgba(59, 130, 246, 0.16);
-  border: 1px solid rgba(59, 130, 246, 0.5);
-  color: #93c5fd;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.4);
 }
 
 .status-badge.done {
   background: var(--green-bg);
-  border: 1px solid var(--green-bright);
   color: var(--green-bright);
+  border-color: var(--green-bright);
 }
 
 .supply-actions {
@@ -707,17 +635,18 @@ body {
   gap: 6px;
   flex-wrap: wrap;
   margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.mini-action-btn {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text);
+.supplier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(153, 27, 27, 0.22);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: #fecaca;
   font-size: 12px;
   font-weight: 700;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border-radius: 9px;
   cursor: pointer;
 }
@@ -732,7 +661,6 @@ body {
   font-size: 13px;
 }
 
-/* ==================== НИЖНЯЯ НАВИГАЦИЯ ==================== */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -761,7 +689,7 @@ body {
   font-weight: 700;
   cursor: pointer;
   padding: 2px 0;
-  transition: color 0.3s ease;
+  transition: color 0.28s ease;
 }
 
 .nav-btn .ico {
@@ -794,7 +722,6 @@ body {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
-/* ==================== МОДАЛЬНЫЕ ОКНА И ИНПУТЫ (ФИКС IPHONE) ==================== */
 .modal-bg {
   position: fixed;
   inset: 0;
@@ -809,7 +736,7 @@ body {
 
 .modal-bg.open {
   display: flex;
-  animation: modalFade 0.32s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+  animation: modalFade 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
 }
 
 @keyframes modalFade {
@@ -882,7 +809,7 @@ body {
   outline: none;
   appearance: none;
   -webkit-appearance: none;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: border-color 0.28s ease, box-shadow 0.28s ease;
 }
 
 .field input[type="date"],
@@ -952,7 +879,7 @@ body {
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.32s ease;
+  transition: opacity 0.3s ease;
   white-space: nowrap;
   max-width: 92vw;
   overflow: hidden;
