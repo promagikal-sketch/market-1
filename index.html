@@ -3,334 +3,306 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>СтройМаркет — Снабжение объектов</title>
-
-  <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="СтройМаркет" />
-  <meta name="theme-color" content="#0b1120" />
-
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230b1120'/%3E%3Cpath d='M256 88L402 172V226L256 142L144 206V306L256 370L402 286V340L256 424L110 340V172L256 88Z' fill='%23991b1b'/%3E%3Cpath d='M242 264L194 216L164 246L242 324L416 150L386 120L242 264Z' fill='%23f97316'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230b1120'/%3E%3Cpath d='M256 88L402 172V226L256 142L144 206V306L256 370L402 286V340L256 424L110 340V172L256 88Z' fill='%23991b1b'/%3E%3Cpath d='M242 264L194 216L164 246L242 324L416 150L386 120L242 264Z' fill='%23f97316'/%3E%3C/svg%3E" />
-
+  <title>СтройМаркет — Снабжение объектов</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230B1120'/%3E%3Cpath d='M50 15L80 32V42L50 25L20 42V32L50 15Z' fill='%23991B1B'/%3E%3Cpath d='M20 46L30 40V68L50 79V90L20 73V46Z' fill='%23991B1B'/%3E%3Cpath d='M54 79L74 68L82 73L54 90V79Z' fill='%23991B1B'/%3E%3Cpath d='M42 48L52 55L82 36V48L52 67L42 60V48Z' fill='%23F97316'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%230B1120'/%3E%3Cpath d='M90 28L144 58V76L90 46L36 76V58L90 28Z' fill='%23991B1B'/%3E%3Cpath d='M36 82L54 72V122L90 142V160L36 130V82Z' fill='%23991B1B'/%3E%3Cpath d='M96 142L132 122L146 130L96 160V142Z' fill='%23991B1B'/%3E%3Cpath d='M75 86L93 98L146 65V86L93 119L75 107V86Z' fill='%23F97316'/%3E%3C/svg%3E" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
 
   <header class="topbar">
     <div class="brand-row">
       <div class="brand" onclick="goHome()">
-        <svg class="brand-logo" viewBox="0 0 512 512" width="28" height="28" aria-hidden="true">
-          <rect width="512" height="512" rx="112" fill="#162033" stroke="#26334d" stroke-width="18"/>
-          <path d="M256 96L396 176V228L256 148L148 210V302L256 364L396 284V336L256 416L116 336V176L256 96Z" fill="#991b1b"/>
-          <path d="M242 262L196 216L168 244L242 318L408 152L380 124L242 262Z" fill="#f97316"/>
+        <svg width="28" height="28" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+          <rect width="100" height="100" rx="22" fill="#162033" stroke="#26334d" stroke-width="3"/>
+          <path d="M50 16L80 33V43L50 26L20 43V33L50 16Z" fill="#991B1B"/>
+          <path d="M20 47L30 41V68L50 79V90L20 73V47Z" fill="#991B1B"/>
+          <path d="M54 79L74 68L82 73L54 90V79Z" fill="#991B1B"/>
+          <path d="M42 48L52 55L82 36V48L52 67L42 60V48Z" fill="#F97316"/>
         </svg>
-        <span class="brand-name">СтройМаркет</span>
+        <span>СтройМаркет</span>
       </div>
-
       <div class="top-actions">
-        <button type="button" class="role-pill" id="roleSwitcherBtn" onclick="openRoleModal()">👷 Ответственный ▾</button>
-        <button type="button" class="sync-pill" id="syncStatusPill" onclick="syncAllData(true)">0 поз.</button>
-        <button type="button" class="icon-btn" id="settingsBtn" onclick="openSettingsModal()" title="Настройки">⚙️</button>
+        <button id="roleSwitcherBtn" class="home-pill" onclick="openRoleModal()">👷 Ответственный ▾</button>
+        <button id="syncStatusBtn" class="sync-pill" onclick="forceRefreshData()">0 поз.</button>
+        <button id="settingsBtn" class="icon-btn" onclick="openSettingsModal()" title="Настройки">⚙</button>
       </div>
     </div>
-
     <div class="status-bar">
-      <div class="status-text browse" id="activeObjLabel">⚠️ Объект не выбран</div>
-      <button type="button" class="status-action" id="statusActionBtn" onclick="switchTab('objects')">Выбрать</button>
+      <div id="activeObjLabel" class="status-text browse">⚠ Объект не выбран</div>
+      <button id="statusActionBtn" class="status-action" onclick="switchTab('objects')">Выбрать</button>
     </div>
   </header>
 
   <main class="container">
-
-    <section class="section active" id="sec-objects">
+    <!-- 1. ОБЪЕКТЫ -->
+    <section id="sec-objects" class="section active">
       <div class="menu-hdr">
         <div>
           <div class="menu-title">Строительные объекты</div>
           <div class="menu-sub">Нажмите на объект, чтобы открыть карточку или начать закупку</div>
         </div>
       </div>
-
-      <button type="button" class="btn-primary" style="margin-bottom: 14px;" onclick="openNewObjModal()">+ Создать новый объект</button>
-
-      <div id="activeObjectsList"></div>
+      <button id="newObjBtn" class="btn-primary" style="margin-bottom:12px;" onclick="openNewObjModal()">+ Создать новый объект</button>
+      <div id="objectsList"></div>
     </section>
 
-    <section class="section" id="sec-catalog">
-      <input type="search" class="search-box" id="catalogSearch" placeholder="Поиск по каталогу (саморез, профиль, бетон...)" oninput="onSearchInput(this.value)" />
-
+    <!-- 2. КАТАЛОГ -->
+    <section id="sec-catalog" class="section">
+      <input id="catalogSearch" class="search-box" type="search" placeholder="Поиск по каталогу (саморез, профиль, бетон...)" oninput="onSearchInput()" />
       <div id="catGridView">
-        <div class="cat-grid" id="catGrid"></div>
+        <div id="categoryGrid" class="cat-grid"></div>
       </div>
-
-      <div id="catItemsView" style="display: none;">
-        <button type="button" class="back-pill" onclick="backToCategories()">← Все категории</button>
-        <div class="menu-hdr">
-          <div class="menu-title" id="currentCatTitle">Категория</div>
-        </div>
-        <div class="pill-row" id="subcatPills"></div>
-        <div id="itemsList"></div>
+      <div id="catItemsView" style="display:none;">
+        <button class="pill" style="margin-bottom:10px;" onclick="backToCategories()">← Все категории</button>
+        <div id="currentCatTitle" class="menu-title" style="margin-bottom:10px;">Категория</div>
+        <div id="subcatPills" class="pill-row"></div>
+        <div id="specialItemsContainer"></div>
+        <div id="catalogItemsList"></div>
       </div>
     </section>
 
-    <section class="section" id="sec-cart">
+    <!-- 3. КОРЗИНА -->
+    <section id="sec-cart" class="section">
       <div class="menu-hdr">
         <div>
           <div class="menu-title">Корзина закупки</div>
-          <div class="menu-sub" id="cartObjSub">Выберите объект для отправки заявки</div>
+          <div id="cartObjSub" class="menu-sub">Выберите объект для отправки заявки</div>
         </div>
-        <button type="button" class="clear-link" id="clearCartBtn" onclick="clearCart()" style="display:none;">Очистить</button>
+        <button class="pill" onclick="clearCart()">Очистить</button>
       </div>
-
       <div id="cartItemsList"></div>
-
-      <div id="cartCheckoutBlock" style="display: none;">
+      <div id="cartFooter" style="display:none;">
         <div class="card-box">
-          <div class="field">
-            <label>📅 Общая дата поставки на объект</label>
-            <div class="date-chip-row">
-              <button type="button" class="date-chip" id="chipToday" onclick="setQuickDeliveryDate('today')">Сегодня</button>
-              <button type="button" class="date-chip active" id="chipTomorrow" onclick="setQuickDeliveryDate('tomorrow')">Завтра</button>
-              <button type="button" class="date-chip" id="chipCustom" onclick="focusCustomDeliveryDate()">Выбрать дату</button>
-            </div>
-            <input type="date" id="orderDeliveryDate" onchange="onCustomDeliveryDateChange(this.value)" />
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;">📅 Общая дата поставки на объект</div>
+          <div class="date-chip-row">
+            <button type="button" id="chipToday" class="date-chip" onclick="setQuickDeliveryDate('today')">Сегодня</button>
+            <button type="button" id="chipTomorrow" class="date-chip active" onclick="setQuickDeliveryDate('tomorrow')">Завтра</button>
+            <button type="button" id="chipCustom" class="date-chip" onclick="focusCustomDeliveryDate()">Выбрать дату</button>
           </div>
-
-          <div class="field" style="margin-bottom: 0;">
-            <label>Комментарий к заявке (необязательно)</label>
-            <input type="text" id="orderNoteInput" placeholder="Например: разгрузка манипулятором, звонить за час" />
+          <div class="field" style="margin-bottom:0;">
+            <input id="cartDeliveryDate" type="date" onchange="onCustomDeliveryDateChange()" />
           </div>
         </div>
-
-        <button type="button" class="btn-primary" id="submitOrderBtn" onclick="submitOrder()">🚀 Отправить заявку в снабжение</button>
+        <div class="field">
+          <label>Комментарий к заявке (необязательно)</label>
+          <input id="orderNote" type="text" placeholder="Например: позвонить за час до приезда" />
+        </div>
+        <button id="submitOrderBtn" class="btn-primary" onclick="submitOrder()">🚀 Отправить заявку в снабжение</button>
       </div>
     </section>
 
-    <section class="section" id="sec-orders">
+    <!-- 4. ЗАЯВКИ -->
+    <section id="sec-orders" class="section">
       <div class="menu-hdr">
         <div>
           <div class="menu-title">Заявки по объектам</div>
           <div class="menu-sub">История отправленных заказов и статусы снабжения</div>
         </div>
       </div>
-
-      <div class="pill-row" id="ordersFilterRow">
-        <button type="button" class="pill active" data-status="all" onclick="setOrderFilter('all')">Все</button>
-        <button type="button" class="pill" data-status="new" onclick="setOrderFilter('new')">🆕 Новые</button>
-        <button type="button" class="pill" data-status="work" onclick="setOrderFilter('work')">🚚 В работе</button>
-        <button type="button" class="pill" data-status="done" onclick="setOrderFilter('done')">✅ Доставлено</button>
+      <div id="supplyFilterRow" class="pill-row">
+        <button class="pill active" onclick="setOrderStatusFilter('all', this)">Все</button>
+        <button class="pill" onclick="setOrderStatusFilter('new', this)">🆕 Новые</button>
+        <button class="pill" onclick="setOrderStatusFilter('work', this)">🚚 В работе</button>
+        <button class="pill" onclick="setOrderStatusFilter('done', this)">✅ Доставлено</button>
       </div>
-
       <div id="ordersList"></div>
     </section>
 
-    <section class="section" id="sec-suppliers">
+    <!-- 5. ПОСТАВЩИКИ -->
+    <section id="sec-suppliers" class="section">
       <div class="menu-hdr">
         <div>
           <div class="menu-title">База поставщиков</div>
           <div class="menu-sub">Компании, контакты менеджеров и мессенджеры</div>
         </div>
       </div>
-
-      <input type="search" class="search-box" id="supplierSearch" placeholder="Поиск компании или категории..." oninput="renderSuppliers()" />
+      <input id="supplierSearch" class="search-box" type="search" placeholder="Поиск компании или категории..." oninput="renderSuppliers()" />
       <div id="suppliersList"></div>
     </section>
 
-    <section class="section" id="sec-archive">
+    <!-- 6. АРХИВ -->
+    <section id="sec-archive" class="section">
       <div class="menu-hdr">
         <div>
           <div class="menu-title">Архив объектов</div>
           <div class="menu-sub">Закрытые строительные площадки</div>
         </div>
       </div>
-      <div id="archiveObjectsList"></div>
+      <div id="archiveList"></div>
     </section>
-
   </main>
 
   <nav class="bottom-nav">
-    <button type="button" class="nav-btn active" data-tab="objects" onclick="switchTab('objects')">
-      <span class="ico">🏗️</span>
-      <span>Объекты</span>
+    <button id="nav-objects" class="nav-btn active" onclick="switchTab('objects')">
+      <span class="ico">🏗</span><span>Объекты</span>
     </button>
-    <button type="button" class="nav-btn" data-tab="catalog" onclick="handleCatalogNavClick()">
-      <span class="ico">🧱</span>
-      <span>Каталог</span>
+    <button id="nav-catalog" class="nav-btn" onclick="handleCatalogNavClick()">
+      <span class="ico">🧱</span><span>Каталог</span>
     </button>
-    <button type="button" class="nav-btn" data-tab="cart" onclick="switchTab('cart')">
-      <span class="ico">🛒</span>
-      <span class="cart-badge" id="cartBadge" style="display: none;">0</span>
-      <span>Корзина</span>
+    <button id="nav-cart" class="nav-btn" onclick="switchTab('cart')">
+      <span id="cartBadge" class="cart-badge" style="display:none;">0</span>
+      <span class="ico">🛒</span><span>Корзина</span>
     </button>
-    <button type="button" class="nav-btn" data-tab="orders" onclick="switchTab('orders')">
-      <span class="ico">📋</span>
-      <span>Заявки</span>
+    <button id="nav-orders" class="nav-btn" onclick="switchTab('orders')">
+      <span class="ico">📋</span><span>Заявки</span>
     </button>
-    <button type="button" class="nav-btn" data-tab="suppliers" id="navSuppliersBtn" onclick="switchTab('suppliers')" style="display: none;">
-      <span class="ico">🏢</span>
-      <span>Поставщики</span>
+    <button id="nav-suppliers" class="nav-btn" onclick="switchTab('suppliers')" style="display:none;">
+      <span class="ico">🏢</span><span>Поставщики</span>
     </button>
-    <button type="button" class="nav-btn" data-tab="archive" id="navArchiveBtn" onclick="switchTab('archive')">
-      <span class="ico">📦</span>
-      <span>Архив</span>
+    <button id="nav-archive" class="nav-btn" onclick="switchTab('archive')">
+      <span class="ico">📦</span><span>Архив</span>
     </button>
   </nav>
 
-  <!-- Модальное окно: Выбор роли и PIN -->
-  <div class="modal-bg" id="roleModal" onclick="closeModalOnBg(event, 'roleModal')">
+  <!-- МОДАЛКА ВЫБОРА РОЛИ И PIN -->
+  <div id="roleModal" class="modal-bg" onclick="closeModalOnBg(event, 'roleModal')">
     <div class="modal">
       <div class="modal-hdr">
         <div class="modal-title">Выбор режима работы</div>
-        <button type="button" class="close-btn" onclick="closeModal('roleModal')">✕</button>
+        <button class="close-btn" onclick="closeModal('roleModal')">✕</button>
       </div>
-
       <div id="roleSelectStep">
-        <div class="role-card" id="roleCard_foreman" onclick="selectRoleAttempt('foreman')">
-          <div class="role-card-title">👷 Ответственный</div>
-          <div class="role-card-desc">Заказ материалов, дверей и автовышки на объект. Без PIN-кода.</div>
+        <div class="obj-card" onclick="selectRoleAttempt('worker')">
+          <div class="obj-card-top">
+            <div class="obj-name">👷 Ответственный</div>
+          </div>
+          <div class="obj-foreman">Заказ материалов, дверей и автовышки на объект. Без PIN-кода.</div>
         </div>
-
-        <div class="role-card" id="roleCard_supply" onclick="selectRoleAttempt('supply')">
-          <div class="role-card-title">🚚 Снабженец 🔒</div>
-          <div class="role-card-desc">Работа со всеми заявками, статусы, база поставщиков и контакты.</div>
+        <div class="obj-card" onclick="selectRoleAttempt('supply')">
+          <div class="obj-card-top">
+            <div class="obj-name">🚚 Снабженец 🔒</div>
+          </div>
+          <div class="obj-foreman">Работа со всеми заявками, статусы, база поставщиков и контакты.</div>
         </div>
-
-        <div class="role-card" id="roleCard_director" onclick="selectRoleAttempt('director')">
-          <div class="role-card-title">👔 Директор 🔒</div>
-          <div class="role-card-desc">Полный доступ: управление объектами, архив, заявки, поставщики и настройки.</div>
+        <div class="obj-card" onclick="selectRoleAttempt('director')">
+          <div class="obj-card-top">
+            <div class="obj-name">👔 Директор 🔒</div>
+          </div>
+          <div class="obj-foreman">Полный доступ: управление объектами, архив, заявки, поставщики и настройки.</div>
         </div>
       </div>
-
-      <div id="rolePinStep" style="display: none;">
+      <div id="rolePinStep" style="display:none;">
+        <div id="pinTargetLabel" class="menu-title" style="margin-bottom:8px;">Введите PIN-код</div>
         <div class="field">
-          <label id="rolePinLabel">Введите PIN-код</label>
-          <input type="password" inputmode="numeric" maxlength="6" id="rolePinInput" placeholder="••••" />
+          <input id="rolePinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
         </div>
-        <div style="display: flex; gap: 8px;">
-          <button type="button" class="btn-secondary" onclick="cancelRolePin()">Назад</button>
-          <button type="button" class="btn-primary" onclick="confirmRolePin()">Войти</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" onclick="backToRoleStep()">Назад</button>
+          <button class="btn-primary" onclick="confirmRolePin()">Войти</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Модальное окно: Новый объект -->
-  <div class="modal-bg" id="newObjModal" onclick="closeModalOnBg(event, 'newObjModal')">
+  <!-- МОДАЛКА НОВОГО ОБЪЕКТА -->
+  <div id="newObjModal" class="modal-bg" onclick="closeModalOnBg(event, 'newObjModal')">
     <div class="modal">
       <div class="modal-hdr">
         <div class="modal-title">Новый строительный объект</div>
-        <button type="button" class="close-btn" onclick="closeModal('newObjModal')">✕</button>
+        <button class="close-btn" onclick="closeModal('newObjModal')">✕</button>
       </div>
-
       <div class="field">
         <label>Название / Адрес объекта *</label>
-        <input type="text" id="newObjName" autocomplete="off" />
+        <input id="newObjName" type="text" />
       </div>
-
       <div class="field">
         <label>Ответственный *</label>
-        <input type="text" id="newObjForeman" autocomplete="off" />
+        <input id="newObjForeman" type="text" />
       </div>
-
-      <button type="button" class="btn-primary" onclick="createNewObject()">Создать и перейти к закупке</button>
+      <button id="saveNewObjBtn" class="btn-primary" onclick="createNewObject()">Создать и перейти к закупке</button>
     </div>
   </div>
 
-  <!-- Модальное окно: Карточка объекта -->
-  <div class="modal-bg" id="objDetailModal" onclick="closeModalOnBg(event, 'objDetailModal')">
+  <!-- МОДАЛКА ДЕТАЛЕЙ ОБЪЕКТА -->
+  <div id="objDetailModal" class="modal-bg" onclick="closeModalOnBg(event, 'objDetailModal')">
     <div class="modal">
       <div class="modal-hdr">
-        <div class="modal-title" id="detailObjTitle">Объект</div>
-        <button type="button" class="close-btn" onclick="closeModal('objDetailModal')">✕</button>
+        <div id="detailObjTitle" class="modal-title">Объект</div>
+        <button class="close-btn" onclick="closeModal('objDetailModal')">✕</button>
       </div>
-
-      <div class="card-box" id="detailObjMeta"></div>
-
-      <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;" id="detailObjActions"></div>
-
-      <div class="menu-title" style="font-size: 14px; margin-bottom: 8px;">Уже заказано на объект</div>
+      <div id="detailObjMeta" class="obj-foreman" style="margin-bottom:12px;"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+        <button id="detailSelectBtn" class="btn-primary" onclick="activateDetailObject()">🧱 Выбрать для закупки</button>
+        <button id="detailArchiveBtn" class="btn-danger-outline" onclick="archiveDetailObject()">📦 Закрыть объект и отправить в архив</button>
+      </div>
+      <div class="menu-title" style="font-size:14px;margin-bottom:8px;">Уже заказано на объект</div>
       <div id="detailObjOrders"></div>
     </div>
   </div>
 
-  <!-- Модальное окно: Спецпозиции (Двери / Автовышка) -->
-  <div class="modal-bg" id="specialModal" onclick="closeModalOnBg(event, 'specialModal')">
+  <!-- МОДАЛКА СПЕЦПОЗИЦИЙ -->
+  <div id="specialModal" class="modal-bg" onclick="closeModalOnBg(event, 'specialModal')">
     <div class="modal">
       <div class="modal-hdr">
-        <div class="modal-title" id="specialModalTitle">Выбор параметров</div>
-        <button type="button" class="close-btn" onclick="closeModal('specialModal')">✕</button>
+        <div id="specialModalTitle" class="modal-title">Выбор параметров</div>
+        <button class="close-btn" onclick="closeModal('specialModal')">✕</button>
       </div>
       <div id="specialModalBody"></div>
     </div>
   </div>
 
-  <!-- Модальное окно: Карточка поставщика -->
-  <div class="modal-bg" id="supplierModal" onclick="closeModalOnBg(event, 'supplierModal')">
+  <!-- МОДАЛКА ПОСТАВЩИКА -->
+  <div id="supplierModal" class="modal-bg" onclick="closeModalOnBg(event, 'supplierModal')">
     <div class="modal">
       <div class="modal-hdr">
-        <div class="modal-title" id="supplierModalTitle">Поставщик</div>
-        <button type="button" class="close-btn" onclick="closeModal('supplierModal')">✕</button>
+        <div id="supplierModalTitle" class="modal-title">Поставщик</div>
+        <button class="close-btn" onclick="closeModal('supplierModal')">✕</button>
       </div>
       <div id="supplierModalBody"></div>
     </div>
   </div>
 
-  <!-- Модальное окно: Настройки (только Директор) -->
-  <div class="modal-bg" id="settingsModal" onclick="closeModalOnBg(event, 'settingsModal')">
+  <!-- МОДАЛКА НАСТРОЕК -->
+  <div id="settingsModal" class="modal-bg" onclick="closeModalOnBg(event, 'settingsModal')">
     <div class="modal">
       <div class="modal-hdr">
         <div class="modal-title">Настройки интеграций и доступа</div>
-        <button type="button" class="close-btn" onclick="closeModal('settingsModal')">✕</button>
+        <button class="close-btn" onclick="closeModal('settingsModal')">✕</button>
       </div>
-
       <div class="field">
         <label>CSV-ссылка «Каталог»</label>
-        <input type="url" id="cfgCatalogUrl" />
+        <input id="cfgCatalogUrl" type="url" />
       </div>
-
       <div class="field">
         <label>CSV-ссылка «Объекты»</label>
-        <input type="url" id="cfgObjectsUrl" />
+        <input id="cfgObjectsUrl" type="url" />
       </div>
-
       <div class="field">
         <label>CSV-ссылка «Заказы объектов» (необязательно)</label>
-        <input type="url" id="cfgOrdersUrl" />
+        <input id="cfgOrdersUrl" type="url" />
       </div>
-
       <div class="field">
         <label>CSV-ссылка «Поставщики» (необязательно)</label>
-        <input type="url" id="cfgSuppliersUrl" />
+        <input id="cfgSuppliersUrl" type="url" />
       </div>
-
       <div class="field">
         <label>Webhook Make.com</label>
-        <input type="url" id="cfgWebhookUrl" />
+        <input id="cfgWebhookUrl" type="url" />
       </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <div class="field">
+      <div style="display:flex;gap:8px;">
+        <div class="field" style="flex:1;">
           <label>PIN Снабженца</label>
-          <input type="text" inputmode="numeric" maxlength="6" id="cfgPinSupply" />
+          <input id="cfgPinSupply" type="text" inputmode="numeric" />
         </div>
-        <div class="field">
+        <div class="field" style="flex:1;">
           <label>PIN Директора</label>
-          <input type="text" inputmode="numeric" maxlength="6" id="cfgPinDirector" />
+          <input id="cfgPinDirector" type="text" inputmode="numeric" />
         </div>
       </div>
-
-      <div style="display: flex; flex-direction: column; gap: 8px;">
-        <button type="button" class="btn-primary" onclick="saveSettings()">💾 Сохранить и обновить базу</button>
-        <button type="button" class="btn-secondary" onclick="forceResetCache()">🔄 Сбросить локальный кэш</button>
-      </div>
+      <button class="btn-primary" style="margin-bottom:8px;" onclick="saveSettings()">💾 Сохранить и обновить базу</button>
+      <button class="btn-secondary" onclick="resetLocalCache()">🔄 Сбросить локальный кэш</button>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div id="toast" class="toast"></div>
 
-  <script src="specials.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="specials.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
