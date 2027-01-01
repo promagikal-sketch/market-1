@@ -1,1328 +1,1078 @@
-// Stroymarket Mini App — app.js (v8)
+/* СтройМаркет — app.js (v9, автозагрузка supply.js без изменения index.html) */
 (function () {
-  'use strict';
+  var DEFAULT_CATALOG_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ249v2J8-1C1pM3V9lK2wN1J_s_X39A5_m1q9R1w0t3Y4u6I8o0P2a4S6d8F0g2H4j6K8l0Z2x4C6v8B0n2M/pub?gid=2096435079&single=true&output=csv";
+  var DEFAULT_OBJECTS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ249v2J8-1C1pM3V9lK2wN1J_s_X39A5_m1q9R1w0t3Y4u6I8o0P2a4S6d8F0g2H4j6K8l0Z2x4C6v8B0n2M/pub?gid=101116422&single=true&output=csv";
+  var DEFAULT_WEBHOOK_URL = "";
 
-  const DEFAULTS = {
-    catalogUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vScsmFZCDQ3IH5FxWXow8FyqDseuvj9YJuPxRNECK4lScS_YerlX4wHYCPm_1TqLhrRgXeKpdY4l4XW/pub?gid=2096435079&single=true&output=csv',
-    objectsUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vScsmFZCDQ3IH5FxWXow8FyqDseuvj9YJuPxRNECK4lScS_YerlX4wHYCPm_1TqLhrRgXeKpdY4l4XW/pub?gid=101116422&single=true&output=csv',
-    ordersUrl: '',
-    suppliersUrl: '',
-    webhookUrl: 'https://hook.eu1.make.com/hf77qz3xvpmbvwb43u3xzy8bcf47nyrn',
-    pinSupply: '1111',
-    pinDirector: '2222'
+  var STORAGE_KEYS = {
+    catalogUrl: "sm_catalog_url",
+    objectsUrl: "sm_objects_url",
+    ordersUrl: "sm_orders_url",
+    suppliersUrl: "sm_suppliers_url",
+    webhookUrl: "sm_webhook_url",
+    objects: "sm_objects_cache",
+    orders: "sm_orders_cache",
+    cart: "sm_cart_items",
+    activeObjId: "sm_active_object_id",
+    role: "sm_user_role",
+    pinSupply: "sm_pin_supply",
+    pinDirector: "sm_pin_director"
   };
 
-  const ROLE_META = {
-    responsible: { label: '👷 Ответственный', short: '👷 Ответственный' },
-    supply: { label: '🚚 Снабженец', short: '🚚 Снабженец' },
-    director: { label: '👔 Директор', short: '👔 Директор' }
+  var CAT_STYLES = {
+    "01": { icon: "🏠", bg: "rgba(239, 68, 68, 0.12)", border: "rgba(239, 68, 68, 0.35)", accent: "#f87171" },
+    "02": { icon: "🧱", bg: "rgba(249, 115, 22, 0.12)", border: "rgba(249, 115, 22, 0.35)", accent: "#fb923c" },
+    "03": { icon: "🪣", bg: "rgba(245, 158, 11, 0.12)", border: "rgba(245, 158, 11, 0.35)", accent: "#fbbf24" },
+    "04": { icon: "🧶", bg: "rgba(234, 179, 8, 0.12)", border: "rgba(234, 179, 8, 0.35)", accent: "#facc15" },
+    "05": { icon: "🪵", bg: "rgba(180, 83, 9, 0.16)", border: "rgba(217, 119, 6, 0.4)", accent: "#f59e0b" },
+    "06": { icon: "🔩", bg: "rgba(100, 116, 139, 0.18)", border: "rgba(148, 163, 184, 0.4)", accent: "#cbd5e1" },
+    "07": { icon: "⚡", bg: "rgba(59, 130, 246, 0.14)", border: "rgba(59, 130, 246, 0.38)", accent: "#60a5fa" },
+    "08": { icon: "🚰", bg: "rgba(6, 182, 212, 0.14)", border: "rgba(6, 182, 212, 0.38)", accent: "#22d3ee" },
+    "09": { icon: "🌀", bg: "rgba(20, 184, 166, 0.14)", border: "rgba(20, 184, 166, 0.38)", accent: "#2dd4bf" },
+    "10": { icon: "🎨", bg: "rgba(168, 85, 247, 0.14)", border: "rgba(168, 85, 247, 0.38)", accent: "#c084fc" },
+    "11": { icon: "📐", bg: "rgba(236, 72, 153, 0.14)", border: "rgba(236, 72, 153, 0.38)", accent: "#f472b6" },
+    "12": { icon: "🚪", bg: "rgba(139, 92, 246, 0.15)", border: "rgba(139, 92, 246, 0.4)", accent: "#a78bfa" },
+    "13": { icon: "🪟", bg: "rgba(14, 165, 233, 0.14)", border: "rgba(14, 165, 233, 0.38)", accent: "#38bdf8" },
+    "14": { icon: "🛠️", bg: "rgba(34, 197, 94, 0.14)", border: "rgba(34, 197, 94, 0.38)", accent: "#4ade80" },
+    "15": { icon: "⚙️", bg: "rgba(16, 185, 129, 0.14)", border: "rgba(16, 185, 129, 0.38)", accent: "#34d399" },
+    "16": { icon: "🦺", bg: "rgba(132, 204, 22, 0.14)", border: "rgba(132, 204, 22, 0.38)", accent: "#a3e635" },
+    "99": { icon: "🏗️", bg: "rgba(249, 115, 22, 0.16)", border: "rgba(249, 115, 22, 0.45)", accent: "#fb923c" }
   };
 
-  const CAT_STYLES = [
-    { icon: '🏠', bg: 'rgba(249,115,22,0.12)', border: 'rgba(249,115,22,0.35)', accent: '#fb923c' },
-    { icon: '🧱', bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.35)', accent: '#f87171' },
-    { icon: '🪵', bg: 'rgba(217,119,6,0.12)', border: 'rgba(217,119,6,0.35)', accent: '#fbbf24' },
-    { icon: '🎨', bg: 'rgba(168,85,247,0.12)', border: 'rgba(168,85,247,0.35)', accent: '#c084fc' },
-    { icon: '⚡', bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.35)', accent: '#facc15' },
-    { icon: '🚰', bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.35)', accent: '#60a5fa' },
-    { icon: '🔩', bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.35)', accent: '#cbd5e1' },
-    { icon: '🧤', bg: 'rgba(34,197,94,0.12)', border: 'rgba(34,197,94,0.35)', accent: '#4ade80' },
-    { icon: '🚪', bg: 'rgba(244,63,94,0.13)', border: 'rgba(244,63,94,0.38)', accent: '#fb7185' },
-    { icon: '🏗️', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.4)', accent: '#fbbf24' }
-  ];
-
-  let state = {
-    role: 'responsible',
-    pendingRole: null,
-    selectedObjectId: null,
-    activeTab: 'objects',
-    activeCategory: null,
-    activeSubcategory: 'ALL',
-    searchQuery: '',
-    orderFilter: 'ALL',
-    supplierSearch: '',
-    supplierCatFilter: 'ALL',
-    activeOrderForSupplier: null,
-    objects: [],
+  window.SM_STATE = {
     catalog: [],
+    objects: [],
     orders: [],
     suppliers: [],
     cart: [],
-    cartDeliveryDate: 'Сегодня',
-    cartCustomDate: '',
+    activeObjectId: "",
+    role: "worker",
+    pendingRole: "",
+    selectedCategory: "",
+    selectedSubcategory: "",
+    searchQuery: "",
+    orderStatusFilter: "all",
+    supplierSearch: "",
     qtyDrafts: {},
-    settings: { ...DEFAULTS }
+    globalDeliveryDate: "",
+    selectedObjectCardId: ""
   };
 
-  function loadStorage() {
-    try {
-      const savedSettings = JSON.parse(localStorage.getItem('sm_settings_v8') || 'null');
-      if (savedSettings && typeof savedSettings === 'object') {
-        state.settings = { ...DEFAULTS, ...savedSettings };
-      }
-      const savedRole = localStorage.getItem('sm_role_v8');
-      if (savedRole && ROLE_META[savedRole]) state.role = savedRole;
-
-      const savedObjId = localStorage.getItem('sm_selected_obj_v8');
-      if (savedObjId) state.selectedObjectId = savedObjId;
-
-      state.objects = JSON.parse(localStorage.getItem('sm_objects_v8') || '[]');
-      state.catalog = JSON.parse(localStorage.getItem('sm_catalog_v8') || '[]');
-      state.orders = JSON.parse(localStorage.getItem('sm_orders_v8') || '[]');
-      state.suppliers = JSON.parse(localStorage.getItem('sm_suppliers_v8') || '[]');
-      state.cart = JSON.parse(localStorage.getItem('sm_cart_v8') || '[]');
-      state.cartDeliveryDate = localStorage.getItem('sm_cart_date_v8') || 'Сегодня';
-      state.cartCustomDate = localStorage.getItem('sm_cart_custom_date_v8') || '';
-    } catch (e) {
-      console.warn('Storage read error', e);
-    }
-  }
-
-  function saveStorage() {
-    try {
-      localStorage.setItem('sm_settings_v8', JSON.stringify(state.settings));
-      localStorage.setItem('sm_role_v8', state.role);
-      if (state.selectedObjectId) localStorage.setItem('sm_selected_obj_v8', state.selectedObjectId);
-      else localStorage.removeItem('sm_selected_obj_v8');
-      localStorage.setItem('sm_objects_v8', JSON.stringify(state.objects));
-      localStorage.setItem('sm_catalog_v8', JSON.stringify(state.catalog));
-      localStorage.setItem('sm_orders_v8', JSON.stringify(state.orders));
-      localStorage.setItem('sm_suppliers_v8', JSON.stringify(state.suppliers));
-      localStorage.setItem('sm_cart_v8', JSON.stringify(state.cart));
-      localStorage.setItem('sm_cart_date_v8', state.cartDeliveryDate);
-      localStorage.setItem('sm_cart_custom_date_v8', state.cartCustomDate);
-    } catch (e) {
-      console.warn('Storage save error', e);
-    }
-  }
-
-  function $(id) {
+  function byId(id) {
     return document.getElementById(id);
   }
 
-  function esc(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function escHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function todayIso(offsetDays) {
+    var d = new Date();
+    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function formatDateRu(iso) {
+    if (!iso) return "Не указана";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      var p = iso.split("-");
+      return p[2] + "." + p[1] + "." + p[0];
+    }
+    return iso;
   }
 
   function showToast(msg) {
-    let el = $('toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'toast';
-      el.className = 'toast';
-      document.body.appendChild(el);
-    }
+    var el = byId("toast");
+    if (!el) return;
     el.textContent = msg;
-    el.classList.add('show');
-    clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove('show'), 2600);
+    el.classList.add("show");
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(function () {
+      el.classList.remove("show");
+    }, 2600);
   }
 
-  function todayISO(offsetDays = 0) {
-    const d = new Date();
-    d.setDate(d.getDate() + offsetDays);
-    return d.toISOString().slice(0, 10);
-  }
-
-  function formatDateLabel(val) {
-    if (!val) return 'Сегодня';
-    if (val === 'Сегодня' || val === 'Завтра') return val;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      const [y, m, d] = val.split('-');
-      return `${d}.${m}.${y}`;
-    }
-    return val;
-  }
-
-  // CSV Parser
-  function parseCSV(text) {
-    const rows = [];
-    let row = [];
-    let cur = '';
-    let inQuotes = false;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      const next = text[i + 1];
+  function parseCsv(text) {
+    var rows = [];
+    var row = [];
+    var cell = "";
+    var inQuotes = false;
+    var s = String(text || "").replace(/^\uFEFF/, "");
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      var next = s[i + 1];
       if (inQuotes) {
         if (ch === '"' && next === '"') {
-          cur += '"';
+          cell += '"';
           i++;
         } else if (ch === '"') {
           inQuotes = false;
         } else {
-          cur += ch;
+          cell += ch;
         }
       } else {
         if (ch === '"') {
           inQuotes = true;
-        } else if (ch === ',') {
-          row.push(cur.trim());
-          cur = '';
-        } else if (ch === '\r' && next === '\n') {
-          row.push(cur.trim());
+        } else if (ch === ",") {
+          row.push(cell.trim());
+          cell = "";
+        } else if (ch === "\r" && next === "\n") {
+          row.push(cell.trim());
           rows.push(row);
           row = [];
-          cur = '';
+          cell = "";
           i++;
-        } else if (ch === '\n' || ch === '\r') {
-          row.push(cur.trim());
+        } else if (ch === "\n" || ch === "\r") {
+          row.push(cell.trim());
           rows.push(row);
           row = [];
-          cur = '';
+          cell = "";
         } else {
-          cur += ch;
+          cell += ch;
         }
       }
     }
-    if (cur.length > 0 || row.length > 0) {
-      row.push(cur.trim());
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell.trim());
       rows.push(row);
     }
-    return rows.filter(r => r.some(cell => cell !== ''));
-  }
-
-  async function syncAllData(manual = false) {
-    const pill = $('syncPill');
-    if (pill) {
-      pill.textContent = '⏳ Синхронизация...';
-      pill.classList.remove('warn');
-    }
-    try {
-      const cacheBust = `&_t=${Date.now()}`;
-      const tasks = [];
-
-      if (state.settings.catalogUrl) {
-        tasks.push(
-          fetch(state.settings.catalogUrl + cacheBust)
-            .then(r => r.text())
-            .then(txt => {
-              const rows = parseCSV(txt);
-              if (rows.length > 1) {
-                const items = [];
-                for (let i = 1; i < rows.length; i++) {
-                  const r = rows[i];
-                  const name = r[3] || '';
-                  if (!name) continue;
-                  items.push({
-                    id: r[0] || `PRD-${i}`,
-                    category: r[1] || 'Прочее',
-                    subcategory: r[2] || 'Общее',
-                    name: name,
-                    unit: r[4] || 'шт.'
-                  });
-                }
-                if (items.length > 0) state.catalog = items;
-              }
-            })
-        );
-      }
-
-      if (state.settings.objectsUrl) {
-        tasks.push(
-          fetch(state.settings.objectsUrl + cacheBust)
-            .then(r => r.text())
-            .then(txt => {
-              const rows = parseCSV(txt);
-              if (rows.length >= 1) {
-                const remoteObjs = [];
-                const startIdx = rows[0] && /id|объект|адрес/i.test(rows[0].join(' ')) ? 1 : 0;
-                for (let i = startIdx; i < rows.length; i++) {
-                  const r = rows[i];
-                  const name = r[1] || r[0] || '';
-                  if (!name) continue;
-                  const statusRaw = (r[3] || 'Активный').toLowerCase();
-                  const archived = statusRaw.includes('архив') || statusRaw.includes('закрыт');
-                  remoteObjs.push({
-                    id: r[0] || `OBJ-${i}`,
-                    name: name,
-                    responsible: r[2] || 'Не указан',
-                    archived: archived
-                  });
-                }
-                // Preserve locally created objects less than 5 mins old
-                const now = Date.now();
-                const recentLocal = state.objects.filter(
-                  o => o.createdAt && (now - o.createdAt < 5 * 60 * 1000) &&
-                    !remoteObjs.some(ro => ro.id === o.id || ro.name.toLowerCase() === o.name.toLowerCase())
-                );
-                state.objects = [...recentLocal, ...remoteObjs];
-                if (state.selectedObjectId && !state.objects.some(o => o.id === state.selectedObjectId && !o.archived)) {
-                  state.selectedObjectId = null;
-                }
-              }
-            })
-        );
-      }
-
-      if (state.settings.ordersUrl) {
-        tasks.push(
-          fetch(state.settings.ordersUrl + cacheBust)
-            .then(r => r.text())
-            .then(txt => {
-              const rows = parseCSV(txt);
-              if (rows.length > 1) {
-                const remoteOrders = [];
-                for (let i = 1; i < rows.length; i++) {
-                  const r = rows[i];
-                  if (!r[0] && !r[3]) continue;
-                  remoteOrders.push({
-                    id: r[0] || `ORD-R-${i}`,
-                    createdAt: r[1] || '',
-                    objectId: r[2] || '',
-                    objectName: r[3] || 'Объект',
-                    responsible: r[4] || '',
-                    deliveryDate: r[5] || '',
-                    itemsText: r[6] || '',
-                    note: r[7] || '',
-                    status: normalizeOrderStatus(r[8] || 'Новая'),
-                    items: []
-                  });
-                }
-                const merged = [...state.orders];
-                remoteOrders.forEach(ro => {
-                  const idx = merged.findIndex(m => m.id === ro.id);
-                  if (idx === -1) merged.push(ro);
-                  else if (!merged[idx].localStatusOverride) merged[idx].status = ro.status;
-                });
-                state.orders = merged;
-              }
-            })
-        );
-      }
-
-      if (state.settings.suppliersUrl) {
-        tasks.push(
-          fetch(state.settings.suppliersUrl + cacheBust)
-            .then(r => r.text())
-            .then(txt => {
-              const rows = parseCSV(txt);
-              if (rows.length > 1) {
-                const list = [];
-                for (let i = 1; i < rows.length; i++) {
-                  const r = rows[i];
-                  if (!r[0]) continue;
-                  list.push({
-                    id: `SUP-${i}`,
-                    company: r[0] || '',
-                    categories: r[1] || 'Все категории',
-                    manager: r[2] || '',
-                    phone: r[3] || '',
-                    messenger: r[4] || '',
-                    note: r[5] || ''
-                  });
-                }
-                state.suppliers = list;
-              }
-            })
-        );
-      }
-
-      await Promise.all(tasks);
-      saveStorage();
-      renderAll();
-      if (pill) pill.textContent = `✅ ${state.catalog.length} поз.`;
-      if (manual) showToast('Данные синхронизированы');
-    } catch (err) {
-      console.error('Sync error:', err);
-      if (pill) {
-        pill.textContent = `⚠️ ${state.catalog.length} поз.`;
-        pill.classList.add('warn');
-      }
-      if (manual) showToast('Ошибка загрузки CSV, проверьте ссылки в ⚙️');
-    }
-  }
-
-  function normalizeOrderStatus(s) {
-    const low = String(s || '').toLowerCase();
-    if (low.includes('работ') || low.includes('запрос')) return 'В работе';
-    if (low.includes('достав') || low.includes('закрыт') || low.includes('выполн')) return 'Доставлено';
-    return 'Новая';
-  }
-
-  // Role switching (Responsible never requires PIN!)
-  function openRoleModal() {
-    state.pendingRole = null;
-    const pinBlock = $('rolePinBlock');
-    const pinInput = $('rolePinInput');
-    if (pinBlock) pinBlock.style.display = 'none';
-    if (pinInput) pinInput.value = '';
-    highlightRoleCards();
-    const modal = $('roleModal');
-    if (modal) modal.classList.add('open');
-  }
-
-  function highlightRoleCards() {
-    ['responsible', 'supply', 'director'].forEach(r => {
-      const card = $(`roleCard_${r}`) || document.querySelector(`[data-role="${r}"]`);
-      if (card) {
-        card.classList.toggle('selected', state.role === r);
-      }
+    return rows.filter(function (r) {
+      return r.some(function (c) { return c !== ""; });
     });
   }
 
-  function selectRoleAttempt(role) {
-    if (!ROLE_META[role]) return;
-    // Instant switch to Responsible without PIN from any role
-    if (role === 'responsible') {
-      state.pendingRole = null;
-      const pinBlock = $('rolePinBlock');
-      const pinInput = $('rolePinInput');
-      if (pinBlock) pinBlock.style.display = 'none';
-      if (pinInput) pinInput.value = '';
-      applyRole('responsible');
-      closeModal('roleModal');
-      showToast('Режим: 👷 Ответственный');
-      return;
-    }
-
-    if (state.role === role) {
-      closeModal('roleModal');
-      return;
-    }
-
-    state.pendingRole = role;
-    const pinBlock = $('rolePinBlock');
-    const pinLabel = $('rolePinLabel');
-    const pinInput = $('rolePinInput');
-    if (pinLabel) {
-      pinLabel.textContent = `Введите PIN-код для роли «${ROLE_META[role].label}»:`;
-    }
-    if (pinBlock) pinBlock.style.display = 'block';
-    if (pinInput) {
-      pinInput.value = '';
-      setTimeout(() => pinInput.focus(), 120);
-    }
-  }
-
-  function confirmRolePin() {
-    const role = state.pendingRole;
-    if (!role) return;
-    const pinInput = $('rolePinInput');
-    const entered = (pinInput ? pinInput.value : '').trim();
-    const expected = role === 'supply' ? state.settings.pinSupply : state.settings.pinDirector;
-    if (entered !== String(expected)) {
-      showToast('❌ Неверный PIN-код');
-      if (pinInput) {
-        pinInput.value = '';
-        pinInput.focus();
+  function loadLocalState() {
+    try {
+      SM_STATE.objects = JSON.parse(localStorage.getItem(STORAGE_KEYS.objects) || "[]");
+      SM_STATE.orders = JSON.parse(localStorage.getItem(STORAGE_KEYS.orders) || "[]");
+      SM_STATE.cart = JSON.parse(localStorage.getItem(STORAGE_KEYS.cart) || "[]");
+      SM_STATE.activeObjectId = localStorage.getItem(STORAGE_KEYS.activeObjId) || "";
+      SM_STATE.role = localStorage.getItem(STORAGE_KEYS.role) || "worker";
+      if (SM_STATE.role !== "worker" && SM_STATE.role !== "supply" && SM_STATE.role !== "director") {
+        SM_STATE.role = "worker";
       }
-      return;
+    } catch (e) {
+      SM_STATE.objects = [];
+      SM_STATE.orders = [];
+      SM_STATE.cart = [];
     }
-    state.pendingRole = null;
-    if (pinInput) pinInput.value = '';
-    const pinBlock = $('rolePinBlock');
-    if (pinBlock) pinBlock.style.display = 'none';
-    applyRole(role);
-    closeModal('roleModal');
-    showToast(`Включён режим: ${ROLE_META[role].label}`);
+    SM_STATE.globalDeliveryDate = todayIso(1);
   }
 
-  function applyRole(role) {
-    state.role = role;
-    saveStorage();
-    if (role === 'supply') {
-      switchTab('orders');
-    } else {
-      switchTab('objects');
+  function saveObjectsLocal() {
+    localStorage.setItem(STORAGE_KEYS.objects, JSON.stringify(SM_STATE.objects));
+  }
+
+  function saveOrdersLocal() {
+    localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(SM_STATE.orders));
+  }
+
+  function saveCartLocal() {
+    localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(SM_STATE.cart));
+    updateCartBadge();
+  }
+
+  function getActiveObject() {
+    if (!SM_STATE.activeObjectId) return null;
+    return SM_STATE.objects.find(function (o) {
+      return o.id === SM_STATE.activeObjectId && o.status !== "archive";
+    }) || null;
+  }
+
+  function getUrls() {
+    return {
+      catalog: localStorage.getItem(STORAGE_KEYS.catalogUrl) || DEFAULT_CATALOG_URL,
+      objects: localStorage.getItem(STORAGE_KEYS.objectsUrl) || DEFAULT_OBJECTS_URL,
+      orders: localStorage.getItem(STORAGE_KEYS.ordersUrl) || "",
+      suppliers: localStorage.getItem(STORAGE_KEYS.suppliersUrl) || "",
+      webhook: localStorage.getItem(STORAGE_KEYS.webhookUrl) || DEFAULT_WEBHOOK_URL
+    };
+  }
+
+  function syncAllData(forceToast) {
+    var urls = getUrls();
+    var pill = byId("syncStatusPill");
+    if (pill) pill.textContent = "⏳ Синхронизация...";
+
+    var tasks = [];
+
+    if (urls.catalog) {
+      tasks.push(
+        fetch(urls.catalog + "&_t=" + Date.now())
+          .then(function (r) { return r.text(); })
+          .then(function (txt) {
+            var rows = parseCsv(txt);
+            if (rows.length > 1) {
+              var items = [];
+              for (var i = 1; i < rows.length; i++) {
+                var r = rows[i];
+                if (!r[3] && !r[1]) continue;
+                var id = r[0] || ("PRD-" + i);
+                var cat = r[1] || "16. Хозтовары и СИЗ";
+                var sub = r[2] || "Общее";
+                var name = r[3] || r[2] || r[1];
+                var unit = r[4] || "шт.";
+                var supplier = r[5] || "";
+                var price = r[6] || "";
+                items.push({ id: id, category: cat, subcategory: sub, name: name, unit: unit, supplier: supplier, price: price });
+              }
+              if (items.length > 0) SM_STATE.catalog = items;
+            }
+          })
+          .catch(function () {})
+      );
     }
-    renderAll();
+
+    if (urls.objects) {
+      tasks.push(
+        fetch(urls.objects + "&_t=" + Date.now())
+          .then(function (r) { return r.text(); })
+          .then(function (txt) {
+            var rows = parseCsv(txt);
+            if (rows.length >= 1) {
+              var remoteList = [];
+              var startIdx = (rows[0][0] || "").toLowerCase().indexOf("id") !== -1 ? 1 : 0;
+              for (var i = startIdx; i < rows.length; i++) {
+                var r = rows[i];
+                var name = r[1] || r[0];
+                if (!name) continue;
+                var id = r[0] && r[1] ? r[0] : ("OBJ-" + i);
+                var foreman = r[2] || "";
+                var statusRaw = (r[3] || "").toLowerCase();
+                var status = statusRaw.indexOf("архив") !== -1 || statusRaw === "archive" ? "archive" : "active";
+                remoteList.push({ id: id, name: name, foreman: foreman, status: status });
+              }
+              var now = Date.now();
+              var recentLocal = SM_STATE.objects.filter(function (o) {
+                return o.createdAt && (now - o.createdAt < 300000) && !remoteList.some(function (rem) {
+                  return rem.id === o.id || rem.name.toLowerCase() === o.name.toLowerCase();
+                });
+              });
+              SM_STATE.objects = remoteList.concat(recentLocal);
+              if (SM_STATE.activeObjectId && !SM_STATE.objects.some(function (o) { return o.id === SM_STATE.activeObjectId && o.status !== "archive"; })) {
+                SM_STATE.activeObjectId = "";
+                localStorage.removeItem(STORAGE_KEYS.activeObjId);
+              }
+              saveObjectsLocal();
+            }
+          })
+          .catch(function () {})
+      );
+    }
+
+    if (urls.orders) {
+      tasks.push(
+        fetch(urls.orders + "&_t=" + Date.now())
+          .then(function (r) { return r.text(); })
+          .then(function (txt) {
+            var rows = parseCsv(txt);
+            if (rows.length > 1) {
+              var remoteOrders = [];
+              for (var i = 1; i < rows.length; i++) {
+                var r = rows[i];
+                if (!r[0] && !r[3]) continue;
+                remoteOrders.push({
+                  orderId: r[0] || ("ORD-R-" + i),
+                  createdAt: r[1] || "",
+                  objectId: r[2] || "",
+                  objectName: r[3] || "Объект",
+                  foreman: r[4] || "",
+                  deliveryDate: r[5] || "",
+                  itemsText: r[6] || "",
+                  note: r[7] || "",
+                  status: normalizeOrderStatus(r[8] || "new")
+                });
+              }
+              var merged = remoteOrders.slice();
+              SM_STATE.orders.forEach(function (loc) {
+                if (!merged.some(function (m) { return m.orderId === loc.orderId; })) {
+                  merged.unshift(loc);
+                }
+              });
+              SM_STATE.orders = merged;
+              saveOrdersLocal();
+            }
+          })
+          .catch(function () {})
+      );
+    }
+
+    if (urls.suppliers) {
+      tasks.push(
+        fetch(urls.suppliers + "&_t=" + Date.now())
+          .then(function (r) { return r.text(); })
+          .then(function (txt) {
+            var rows = parseCsv(txt);
+            if (rows.length > 1) {
+              var list = [];
+              for (var i = 1; i < rows.length; i++) {
+                var r = rows[i];
+                if (!r[0] && !r[1]) continue;
+                list.push({
+                  category: r[0] || "",
+                  company: r[1] || r[0] || "Поставщик",
+                  manager: r[2] || "",
+                  phone: r[3] || "",
+                  telegram: r[4] || "",
+                  viber: r[5] || "",
+                  note: r[6] || ""
+                });
+              }
+              SM_STATE.suppliers = list;
+            }
+          })
+          .catch(function () {})
+      );
+    }
+
+    Promise.all(tasks).then(function () {
+      if (pill) {
+        pill.textContent = "✅ " + SM_STATE.catalog.length + " поз.";
+        pill.classList.remove("warn");
+      }
+      renderAll();
+      if (forceToast) showToast("База обновлена (" + SM_STATE.catalog.length + " поз.)");
+    });
+  }
+
+  function normalizeOrderStatus(raw) {
+    var s = String(raw || "").toLowerCase();
+    if (s.indexOf("достав") !== -1 || s === "done" || s === "closed") return "done";
+    if (s.indexOf("работ") !== -1 || s === "work" || s === "in_progress") return "work";
+    return "new";
   }
 
   function updateTopBar() {
-    const roleBtn = $('roleSwitcherBtn') || $('roleBtn');
-    if (roleBtn) {
-      roleBtn.textContent = `${ROLE_META[state.role].short} ▾`;
-    }
+    var activeObj = getActiveObject();
+    var statusEl = byId("activeObjectStatus") || byId("statusText");
+    var actionBtn = byId("statusActionBtn");
 
-    // Settings button always visible so user can configure links anytime
-    const settingsBtn = $('settingsBtn');
-    if (settingsBtn) {
-      settingsBtn.style.display = 'flex';
-    }
-
-    // Suppliers tab visible for Supply & Director
-    const supNav = $('navSuppliers') || document.querySelector('[data-tab="suppliers"]');
-    if (supNav) {
-      supNav.style.display = (state.role === 'supply' || state.role === 'director') ? 'flex' : 'none';
-    }
-
-    const statusText = $('statusText');
-    const statusAction = $('statusAction');
-    const activeObj = state.objects.find(o => o.id === state.selectedObjectId && !o.archived);
-
-    if (statusText) {
+    if (statusEl) {
       if (activeObj) {
-        statusText.textContent = `🏗️ Объект: ${activeObj.name} (${activeObj.responsible})`;
-        statusText.className = 'status-text active-obj';
+        statusEl.textContent = "🏗️ " + activeObj.name + (activeObj.foreman ? " (" + activeObj.foreman + ")" : "");
+        statusEl.className = "status-text active-obj";
       } else {
-        statusText.textContent = '⚠️ Объект не выбран (режим просмотра)';
-        statusText.className = 'status-text browse';
+        statusEl.textContent = "⚠️ Объект не выбран (режим просмотра)";
+        statusEl.className = "status-text browse";
       }
     }
-    if (statusAction) {
-      statusAction.textContent = activeObj ? 'Сменить' : 'Выбрать';
+    if (actionBtn) {
+      actionBtn.textContent = activeObj ? "Сменить" : "Выбрать";
+    }
+
+    var roleBtn = byId("roleSwitcherBtn");
+    if (roleBtn) {
+      if (SM_STATE.role === "supply") roleBtn.textContent = "🚚 Снабженец ▾";
+      else if (SM_STATE.role === "director") roleBtn.textContent = "👔 Директор ▾";
+      else roleBtn.textContent = "👷 Ответственный ▾";
+    }
+
+    var createObjWrap = byId("createObjBtnWrap");
+    if (createObjWrap) {
+      createObjWrap.style.display = SM_STATE.role === "supply" ? "none" : "block";
+    }
+
+    if (typeof window.applySupplyRoleUI === "function") {
+      window.applySupplyRoleUI();
     }
   }
 
   function updateCartBadge() {
-    const badge = $('cartBadge');
+    var badge = byId("cartBadge");
     if (!badge) return;
-    const total = state.cart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
-    badge.textContent = total;
-    badge.style.display = total > 0 ? 'flex' : 'none';
+    var count = SM_STATE.cart.length;
+    badge.textContent = String(count);
+    badge.style.display = count > 0 ? "flex" : "none";
   }
 
-  function switchTab(tab) {
-    state.activeTab = tab;
-    document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
-    const target = $(`sec_${tab}`) || $(`section-${tab}`) || $(tab);
-    if (target) target.classList.add('active');
-
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-      const btnTab = btn.getAttribute('data-tab');
-      btn.classList.toggle('active', btnTab === tab);
+  function switchTab(tabName) {
+    var sections = document.querySelectorAll(".section");
+    sections.forEach(function (sec) {
+      sec.classList.remove("active");
+    });
+    var navBtns = document.querySelectorAll(".nav-btn");
+    navBtns.forEach(function (btn) {
+      btn.classList.remove("active");
+      if (btn.getAttribute("data-tab") === tabName) {
+        btn.classList.add("active");
+      }
     });
 
-    if (tab === 'objects') renderObjects();
-    if (tab === 'catalog') renderCatalog();
-    if (tab === 'cart') renderCart();
-    if (tab === 'orders') renderOrders();
-    if (tab === 'suppliers') renderSuppliers();
-    if (tab === 'archive') renderArchive();
-  }
+    var target = byId("sec-" + tabName) || byId(tabName);
+    if (target) target.classList.add("active");
 
-  function handleCatalogNavClick() {
-    if (state.activeTab === 'catalog' && state.activeCategory) {
-      state.activeCategory = null;
-      state.activeSubcategory = 'ALL';
-      renderCatalog();
-    } else {
-      switchTab('catalog');
-    }
+    if (tabName === "objects") renderObjects();
+    else if (tabName === "catalog") renderCatalog();
+    else if (tabName === "cart") renderCart();
+    else if (tabName === "orders") renderOrders();
+    else if (tabName === "suppliers") renderSuppliers();
+    else if (tabName === "archive") renderArchive();
   }
 
   function goHome() {
-    state.activeCategory = null;
-    state.activeSubcategory = 'ALL';
-    if (state.role === 'supply') switchTab('orders');
-    else switchTab('objects');
+    if (SM_STATE.role === "supply") {
+      switchTab("orders");
+    } else {
+      switchTab("objects");
+    }
   }
 
-  // Objects & Object Details Card
+  function handleCatalogNavClick() {
+    SM_STATE.selectedCategory = "";
+    SM_STATE.selectedSubcategory = "";
+    SM_STATE.searchQuery = "";
+    var sInput = byId("catalogSearchInput");
+    if (sInput) sInput.value = "";
+    switchTab("catalog");
+  }
+
   function renderObjects() {
-    const listEl = $('objectsList');
+    var listEl = byId("objectsList");
     if (!listEl) return;
-    const activeObjs = state.objects.filter(o => !o.archived);
-    if (activeObjs.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">Активных объектов пока нет.<br>Нажмите <b>«＋ Новый объект»</b> или обновите данные из таблицы.</div>`;
+    var active = SM_STATE.objects.filter(function (o) { return o.status !== "archive"; });
+    if (active.length === 0) {
+      listEl.innerHTML = '<div class="empty-state">Активных объектов пока нет. Нажмите «＋ Создать новый объект» выше.</div>';
       return;
     }
-
-    listEl.innerHTML = activeObjs.map(obj => {
-      const isSelected = obj.id === state.selectedObjectId;
-      const objOrdersCount = state.orders.filter(ord => ord.objectId === obj.id || ord.objectName === obj.name).length;
-      return `
-        <div class="obj-card ${isSelected ? 'selected' : ''}" onclick="openObjectDetails('${esc(obj.id)}')">
-          <div class="obj-card-top">
-            <div>
-              <div class="obj-name">${esc(obj.name)}</div>
-              <div class="obj-foreman">👷 Ответственный: <b>${esc(obj.responsible)}</b></div>
-              <div class="obj-foreman" style="margin-top:3px;">📋 Заявок по объекту: <b>${objOrdersCount}</b></div>
-            </div>
-            ${isSelected ? '<span class="obj-badge-active">✓ Выбран</span>' : '<span style="color:var(--muted);font-size:18px;">›</span>'}
-          </div>
-        </div>
-      `;
-    }).join('');
+    listEl.innerHTML = active.map(function (obj) {
+      var isSel = obj.id === SM_STATE.activeObjectId;
+      var orderCount = SM_STATE.orders.filter(function (ord) {
+        return ord.objectId === obj.id || ord.objectName === obj.name;
+      }).length;
+      return (
+        '<div class="obj-card ' + (isSel ? "selected" : "") + '" onclick="openObjectDetails(\'' + escHtml(obj.id) + '\')">' +
+          '<div class="obj-card-top">' +
+            '<div>' +
+              '<div class="obj-name">' + escHtml(obj.name) + '</div>' +
+              '<div class="obj-foreman">👷 Ответственный: ' + escHtml(obj.foreman || "Не указан") + ' · 📋 Заявок: ' + orderCount + '</div>' +
+            '</div>' +
+            (isSel ? '<span class="obj-badge-active">✓ Активен</span>' : '') +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
   }
 
   function openObjectDetails(objId) {
-    const obj = state.objects.find(o => o.id === objId);
+    var obj = SM_STATE.objects.find(function (o) { return o.id === objId; });
     if (!obj) return;
-    const body = $('objDetailBody');
-    const title = $('objDetailTitle');
-    if (title) title.textContent = obj.name;
+    SM_STATE.selectedObjectCardId = obj.id;
 
-    const objOrders = state.orders.filter(ord => ord.objectId === obj.id || ord.objectName === obj.name);
-    const historyHtml = objOrders.length === 0
-      ? `<div class="empty-state" style="padding:18px 12px;">На этот объект ещё не было заявок.</div>`
-      : objOrders.map(ord => `
-          <div class="hist-card">
-            <div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);margin-bottom:4px;">
-              <span>${esc(ord.createdAt || '')} • Поставка: <b>${esc(formatDateLabel(ord.deliveryDate))}</b></span>
-              <span>${esc(ord.status || 'Новая')}</span>
-            </div>
-            <div style="font-size:12px;line-height:1.4;white-space:pre-line;">${esc(ord.itemsText)}</div>
-          </div>
-        `).join('');
+    var titleEl = byId("objDetailTitle");
+    var bodyEl = byId("objDetailBody");
+    if (titleEl) titleEl.textContent = obj.name;
 
-    const canArchive = state.role === 'director' || state.role === 'responsible';
+    var objOrders = SM_STATE.orders.filter(function (ord) {
+      return ord.objectId === obj.id || ord.objectName === obj.name;
+    });
 
-    if (body) {
-      body.innerHTML = `
-        <div class="card-box" style="margin-bottom:12px;">
-          <div style="font-size:13px;color:var(--muted);">Ответственный на объекте:</div>
-          <div style="font-size:15px;font-weight:800;margin-top:2px;">👷 ${esc(obj.responsible)}</div>
-        </div>
-        <button class="btn-primary" style="margin-bottom:10px;" onclick="selectObjectForPurchase('${esc(obj.id)}')">🧱 Выбрать объект и перейти в каталог</button>
-        ${canArchive ? `<button class="btn-danger-outline" style="margin-bottom:14px;" onclick="archiveObject('${esc(obj.id)}')">📦 Закрыть объект и отправить в архив</button>` : ''}
-        <div style="font-size:13px;font-weight:800;margin-bottom:8px;color:var(--muted);">История уже заказанного (${objOrders.length}):</div>
-        ${historyHtml}
-      `;
+    var histHtml = "";
+    if (objOrders.length === 0) {
+      histHtml = '<div class="empty-state" style="padding:18px;">На этот объект ещё не отправляли заявки.</div>';
+    } else {
+      histHtml = objOrders.map(function (ord) {
+        return (
+          '<div class="hist-card">' +
+            '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">' +
+              '<span>' + escHtml(ord.orderId) + '</span>' +
+              '<span>Поставка: ' + escHtml(formatDateRu(ord.deliveryDate)) + '</span>' +
+            '</div>' +
+            '<div style="font-size:13px;font-weight:700;white-space:pre-line;">' + escHtml(ord.itemsText) + '</div>' +
+          '</div>'
+        );
+      }).join("");
     }
 
-    const modal = $('objDetailModal');
-    if (modal) modal.classList.add('open');
+    var archiveBtnHtml = SM_STATE.role === "director"
+      ? '<button class="btn-danger-outline" style="margin-top:10px;" onclick="archiveSelectedObject()">📦 Закрыть объект и отправить в архив</button>'
+      : "";
+
+    if (bodyEl) {
+      bodyEl.innerHTML =
+        '<div class="card-box" style="margin-bottom:12px;">' +
+          '<div style="font-size:13px;color:var(--muted);">Ответственный на объекте</div>' +
+          '<div style="font-size:15px;font-weight:800;margin-top:2px;">👷 ' + escHtml(obj.foreman || "Не указан") + '</div>' +
+        '</div>' +
+        '<button class="btn-primary" onclick="selectObjectForPurchase(\'' + escHtml(obj.id) + '\')">🧱 Выбрать объект для закупки</button>' +
+        archiveBtnHtml +
+        '<div style="font-size:14px;font-weight:800;margin:16px 0 8px;">📋 Уже заказано на объект (' + objOrders.length + ')</div>' +
+        histHtml;
+    }
+
+    var modal = byId("objDetailModal");
+    if (modal) modal.classList.add("open");
   }
 
   function selectObjectForPurchase(objId) {
-    state.selectedObjectId = objId;
-    state.activeCategory = null;
-    state.activeSubcategory = 'ALL';
-    saveStorage();
-    closeModal('objDetailModal');
+    SM_STATE.activeObjectId = objId;
+    localStorage.setItem(STORAGE_KEYS.activeObjId, objId);
+    closeModal("objDetailModal");
     updateTopBar();
-    switchTab('catalog');
-    showToast('Объект выбран для закупки');
+    SM_STATE.selectedCategory = "";
+    SM_STATE.selectedSubcategory = "";
+    SM_STATE.searchQuery = "";
+    switchTab("catalog");
+    showToast("Объект выбран — открыт каталог");
   }
 
-  function archiveObject(objId) {
-    const obj = state.objects.find(o => o.id === objId);
+  function archiveSelectedObject() {
+    var obj = SM_STATE.objects.find(function (o) { return o.id === SM_STATE.selectedObjectCardId; });
     if (!obj) return;
-    obj.archived = true;
-    if (state.selectedObjectId === objId) state.selectedObjectId = null;
-    saveStorage();
-    closeModal('objDetailModal');
-    updateTopBar();
-    renderObjects();
-    renderArchive();
-    showToast('Объект перенесён в архив');
-  }
-
-  function restoreObject(objId) {
-    const obj = state.objects.find(o => o.id === objId);
-    if (!obj) return;
-    obj.archived = false;
-    saveStorage();
-    renderArchive();
-    renderObjects();
-    showToast('Объект возвращён в работу');
-  }
-
-  function renderArchive() {
-    const el = $('archiveList');
-    if (!el) return;
-    const archived = state.objects.filter(o => o.archived);
-    if (archived.length === 0) {
-      el.innerHTML = `<div class="empty-state">Архив закрытых объектов пуст.</div>`;
-      return;
+    obj.status = "archive";
+    if (SM_STATE.activeObjectId === obj.id) {
+      SM_STATE.activeObjectId = "";
+      localStorage.removeItem(STORAGE_KEYS.activeObjId);
     }
-    el.innerHTML = archived.map(obj => `
-      <div class="obj-card">
-        <div class="obj-card-top">
-          <div>
-            <div class="obj-name">${esc(obj.name)}</div>
-            <div class="obj-foreman">👷 Ответственный: ${esc(obj.responsible)}</div>
-          </div>
-          <button class="status-action" onclick="restoreObject('${esc(obj.id)}')">Вернуть</button>
-        </div>
-      </div>
-    `).join('');
+    saveObjectsLocal();
+    sendWebhook({ event: "archive_object", objectId: obj.id, objectName: obj.name, status: "Архив" });
+    closeModal("objDetailModal");
+    updateTopBar();
+    renderObjects();
+    showToast("Объект отправлен в архив");
   }
 
   function openNewObjModal() {
-    const nameIn = $('newObjName');
-    const respIn = $('newObjResponsible') || $('newObjForeman');
-    if (nameIn) nameIn.value = '';
-    if (respIn) respIn.value = '';
-    const modal = $('newObjModal');
-    if (modal) modal.classList.add('open');
+    var n = byId("newObjName");
+    var f = byId("newObjForeman");
+    if (n) n.value = "";
+    if (f) f.value = "";
+    var modal = byId("newObjModal");
+    if (modal) modal.classList.add("open");
   }
 
-  async function createNewObject() {
-    const nameIn = $('newObjName');
-    const respIn = $('newObjResponsible') || $('newObjForeman');
-    const name = (nameIn ? nameIn.value : '').trim();
-    const responsible = (respIn ? respIn.value : '').trim() || 'Не указан';
+  function saveNewObject(goToCatalog) {
+    var nameEl = byId("newObjName");
+    var foremanEl = byId("newObjForeman");
+    var name = nameEl ? nameEl.value.trim() : "";
+    var foreman = foremanEl ? foremanEl.value.trim() : "";
     if (!name) {
-      showToast('Введите адрес или название объекта');
+      showToast("Введите название или адрес объекта");
       return;
     }
-
-    const newObj = {
-      id: `OBJ-${Date.now().toString().slice(-6)}`,
-      name,
-      responsible,
-      archived: false,
+    var newObj = {
+      id: "OBJ-" + Date.now().toString().slice(-6),
+      name: name,
+      foreman: foreman,
+      status: "active",
       createdAt: Date.now()
     };
-
-    state.objects.unshift(newObj);
-    state.selectedObjectId = newObj.id;
-    state.activeCategory = null;
-    state.activeSubcategory = 'ALL';
-    saveStorage();
-    closeModal('newObjModal');
-    updateTopBar();
-    switchTab('catalog');
-    showToast('Объект создан и выбран');
-
-    if (state.settings.webhookUrl) {
-      try {
-        await fetch(state.settings.webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event: 'new_object',
-            objectId: newObj.id,
-            objectName: newObj.name,
-            foreman: newObj.responsible,
-            responsible: newObj.responsible
-          })
-        });
-      } catch (e) {
-        console.warn('Webhook new_object error', e);
-      }
-    }
-  }
-
-  // Catalog (identical for Responsible & Supply)
-  function getAllCategories() {
-    const map = new Map();
-    state.catalog.forEach(item => {
-      const c = item.category || 'Прочее';
-      map.set(c, (map.get(c) || 0) + 1);
+    SM_STATE.objects.unshift(newObj);
+    SM_STATE.activeObjectId = newObj.id;
+    saveObjectsLocal();
+    localStorage.setItem(STORAGE_KEYS.activeObjId, newObj.id);
+    sendWebhook({
+      event: "new_object",
+      objectId: newObj.id,
+      objectName: newObj.name,
+      foreman: newObj.foreman,
+      status: "Активный"
     });
-    if (!map.has('🚪 Двери')) map.set('🚪 Двери', 2);
-    if (!map.has('🏗️ Спецтехника')) map.set('🏗️ Спецтехника', 1);
-    return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
+    closeModal("newObjModal");
+    updateTopBar();
+    if (goToCatalog) {
+      SM_STATE.selectedCategory = "";
+      SM_STATE.selectedSubcategory = "";
+      SM_STATE.searchQuery = "";
+      switchTab("catalog");
+      showToast("Объект создан — выберите категорию");
+    } else {
+      renderObjects();
+      showToast("Объект добавлен");
+    }
   }
 
   function renderCatalog() {
-    const container = $('catalogContent');
-    const backBtn = $('catBackBtn');
-    const titleEl = $('catalogTitle');
+    var container = byId("catalogContent");
     if (!container) return;
 
-    const q = (state.searchQuery || '').trim().toLowerCase();
+    var q = (SM_STATE.searchQuery || "").toLowerCase().trim();
+    if (q) {
+      var found = SM_STATE.catalog.filter(function (it) {
+        return it.name.toLowerCase().indexOf(q) !== -1 || it.category.toLowerCase().indexOf(q) !== -1;
+      });
+      container.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<span style="font-size:13px;color:var(--muted);">Найдено позиций: ' + found.length + '</span>' +
+          '<button class="pill" onclick="clearCatalogSearch()">✕ Сбросить поиск</button>' +
+        '</div>' +
+        renderItemsListHtml(found);
+      return;
+    }
 
-    if (q.length > 0) {
-      if (backBtn) backBtn.style.display = 'none';
-      if (titleEl) titleEl.textContent = `Поиск: «${state.searchQuery}»`;
-      const found = state.catalog.filter(it =>
-        it.name.toLowerCase().includes(q) ||
-        it.category.toLowerCase().includes(q) ||
-        it.subcategory.toLowerCase().includes(q)
-      );
-      if (found.length === 0) {
-        container.innerHTML = `<div class="empty-state">Ничего не найдено по запросу «${esc(state.searchQuery)}»</div>`;
-        return;
+    if (!SM_STATE.selectedCategory) {
+      var catMap = {};
+      SM_STATE.catalog.forEach(function (it) {
+        var c = it.category || "16. Хозтовары и СИЗ";
+        catMap[c] = (catMap[c] || 0) + 1;
+      });
+      var cats = Object.keys(catMap).sort();
+      if (cats.indexOf("99. Спецтехника и услуги") === -1) {
+        cats.push("99. Спецтехника и услуги");
+        catMap["99. Спецтехника и услуги"] = 1;
       }
-      container.innerHTML = found.slice(0, 80).map(renderProductCard).join('');
+
+      container.innerHTML =
+        '<div class="cat-grid">' +
+          cats.map(function (c) {
+            var code = c.slice(0, 2);
+            var st = CAT_STYLES[code] || CAT_STYLES["16"];
+            var cleanTitle = c.replace(/^\d+\.\s*/, "");
+            return (
+              '<div class="cat-card" style="--cat-bg:' + st.bg + ';--cat-border:' + st.border + ';--cat-accent:' + st.accent + ';" onclick="openCategory(\'' + escHtml(c) + '\')">' +
+                '<div>' +
+                  '<div class="cat-card-icon">' + st.icon + '</div>' +
+                  '<div class="cat-card-title">' + escHtml(cleanTitle) + '</div>' +
+                '</div>' +
+                '<div class="cat-card-count">' + catMap[c] + ' поз. →</div>' +
+              '</div>'
+            );
+          }).join("") +
+        '</div>';
       return;
     }
 
-    if (!state.activeCategory) {
-      if (backBtn) backBtn.style.display = 'none';
-      if (titleEl) titleEl.textContent = 'Категории материалов';
-      const cats = getAllCategories();
-      container.innerHTML = `
-        <div class="cat-grid">
-          ${cats.map((c, idx) => {
-            const st = CAT_STYLES[idx % CAT_STYLES.length];
-            const cleanTitle = c.name.replace(/^\d+\.\s*/, '');
-            const iconMatch = c.name.match(/^([\u{1F300}-\u{1FAFF}])/u);
-            const icon = iconMatch ? iconMatch[1] : st.icon;
-            const textOnly = cleanTitle.replace(/^([\u{1F300}-\u{1FAFF}])\s*/u, '');
-            return `
-              <div class="cat-card" style="--cat-bg:${st.bg};--cat-border:${st.border};--cat-accent:${st.accent}" onclick="openCategory('${esc(c.name)}')">
-                <div class="cat-card-icon">${icon}</div>
-                <div class="cat-card-title">${esc(textOnly)}</div>
-                <div class="cat-card-count">${c.count} поз.</div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-      return;
+    var cat = SM_STATE.selectedCategory;
+    var catItems = SM_STATE.catalog.filter(function (it) { return it.category === cat; });
+    var subs = [];
+    catItems.forEach(function (it) {
+      if (it.subcategory && subs.indexOf(it.subcategory) === -1) subs.push(it.subcategory);
+    });
+
+    var filteredItems = SM_STATE.selectedSubcategory
+      ? catItems.filter(function (it) { return it.subcategory === SM_STATE.selectedSubcategory; })
+      : catItems;
+
+    var specialHtml = "";
+    if (typeof window.renderSpecialCardsForCategory === "function") {
+      specialHtml = window.renderSpecialCardsForCategory(cat);
     }
 
-    if (backBtn) backBtn.style.display = 'inline-block';
-    if (titleEl) titleEl.textContent = state.activeCategory;
+    var subPillsHtml = subs.length > 1
+      ? '<div class="pill-row">' +
+          '<button class="pill ' + (!SM_STATE.selectedSubcategory ? "active" : "") + '" onclick="selectSubcategory(\'\')">Все (' + catItems.length + ')</button>' +
+          subs.map(function (s) {
+            return '<button class="pill ' + (SM_STATE.selectedSubcategory === s ? "active" : "") + '" onclick="selectSubcategory(\'' + escHtml(s) + '\')">' + escHtml(s) + '</button>';
+          }).join("") +
+        '</div>'
+      : "";
 
-    // Special categories from specials.js if available
-    if (state.activeCategory.includes('Двери') && window.SpecialCatalog && typeof window.SpecialCatalog.renderDoors === 'function') {
-      container.innerHTML = window.SpecialCatalog.renderDoors();
-      return;
-    }
-    if (state.activeCategory.includes('Спецтехника') && window.SpecialCatalog && typeof window.SpecialCatalog.renderMachinery === 'function') {
-      container.innerHTML = window.SpecialCatalog.renderMachinery();
-      return;
-    }
-
-    const catItems = state.catalog.filter(it => it.category === state.activeCategory);
-    const subs = ['ALL', ...Array.from(new Set(catItems.map(i => i.subcategory).filter(Boolean)))];
-    const filtered = state.activeSubcategory === 'ALL'
-      ? catItems
-      : catItems.filter(i => i.subcategory === state.activeSubcategory);
-
-    let extraCalcHtml = '';
-    if (window.SpecialCatalog && typeof window.SpecialCatalog.getCategoryAddon === 'function') {
-      extraCalcHtml = window.SpecialCatalog.getCategoryAddon(state.activeCategory) || '';
-    }
-
-    const pillsHtml = subs.length > 2 ? `
-      <div class="pill-row">
-        ${subs.map(s => `
-          <button class="pill ${state.activeSubcategory === s ? 'active' : ''}" onclick="selectSubcategory('${esc(s)}')">
-            ${s === 'ALL' ? 'Все' : esc(s)}
-          </button>
-        `).join('')}
-      </div>
-    ` : '';
-
-    container.innerHTML = pillsHtml + extraCalcHtml + (
-      filtered.length === 0
-        ? `<div class="empty-state">В этой подкатегории пока нет позиций.</div>`
-        : filtered.map(renderProductCard).join('')
-    );
+    container.innerHTML =
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
+        '<button class="pill" onclick="backToCategories()">← Все категории</button>' +
+        '<div style="font-size:15px;font-weight:800;">' + escHtml(cat.replace(/^\d+\.\s*/, "")) + '</div>' +
+      '</div>' +
+      subPillsHtml +
+      specialHtml +
+      renderItemsListHtml(filteredItems);
   }
 
-  function renderProductCard(item) {
-    const draftQty = state.qtyDrafts[item.id] || 1;
-    const inCart = state.cart.find(c => c.id === item.id);
-    const inCartQty = inCart ? inCart.qty : 0;
-    return `
-      <div class="item-card">
-        <div>
-          <div class="item-name">${esc(item.name)}</div>
-          <div class="item-meta">${esc(item.subcategory)} • Ед. изм.: <b>${esc(item.unit)}</b></div>
-        </div>
-        <div class="item-controls">
-          <div class="qty-box">
-            <button class="qty-btn" onclick="changeDraftQty('${esc(item.id)}', -1)">−</button>
-            <input class="qty-input" type="number" min="1" value="${draftQty}" onchange="setDraftQty('${esc(item.id)}', this.value)">
-            <button class="qty-btn" onclick="changeDraftQty('${esc(item.id)}', 1)">+</button>
-          </div>
-          <button class="add-btn ${inCartQty > 0 ? 'in-cart' : ''}" onclick="addToCart('${esc(item.id)}')">
-            ${inCartQty > 0 ? `✓ В корзине (${inCartQty})` : '+ В корзину'}
-          </button>
-        </div>
-      </div>
-    `;
+  function renderItemsListHtml(items) {
+    if (!items || items.length === 0) {
+      return '<div class="empty-state">В этой категории пока нет позиций.</div>';
+    }
+    return items.map(function (it) {
+      var draftQty = SM_STATE.qtyDrafts[it.id] || 1;
+      var inCartItem = SM_STATE.cart.find(function (c) { return c.id === it.id; });
+      var btnClass = inCartItem ? "add-btn in-cart" : "add-btn";
+      var btnText = inCartItem ? ("✓ В корзине (" + inCartItem.qty + ")") : "＋ В корзину";
+      var supplierExtraHtml = typeof window.renderCatalogSupplierExtra === "function"
+        ? window.renderCatalogSupplierExtra(it)
+        : "";
+
+      return (
+        '<div class="item-card">' +
+          '<div>' +
+            '<div class="item-name">' + escHtml(it.name) + '</div>' +
+            '<div class="item-meta">Ед. изм.: ' + escHtml(it.unit) + '</div>' +
+            supplierExtraHtml +
+          '</div>' +
+          '<div class="item-controls">' +
+            '<div class="qty-box">' +
+              '<button class="qty-btn" onclick="changeDraftQty(\'' + escHtml(it.id) + '\', -1)">−</button>' +
+              '<input class="qty-input" type="number" min="1" value="' + draftQty + '" onchange="setDraftQty(\'' + escHtml(it.id) + '\', this.value)" />' +
+              '<button class="qty-btn" onclick="changeDraftQty(\'' + escHtml(it.id) + '\', 1)">+</button>' +
+            '</div>' +
+            '<button class="' + btnClass + '" onclick="addCatalogItemToCart(\'' + escHtml(it.id) + '\')">' + btnText + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
   }
 
-  function openCategory(catName) {
-    state.activeCategory = catName;
-    state.activeSubcategory = 'ALL';
+  function onCatalogSearch(val) {
+    SM_STATE.searchQuery = val;
+    renderCatalog();
+  }
+
+  function clearCatalogSearch() {
+    SM_STATE.searchQuery = "";
+    var inp = byId("catalogSearchInput");
+    if (inp) inp.value = "";
+    renderCatalog();
+  }
+
+  function openCategory(cat) {
+    SM_STATE.selectedCategory = cat;
+    SM_STATE.selectedSubcategory = "";
     renderCatalog();
   }
 
   function backToCategories() {
-    state.activeCategory = null;
-    state.activeSubcategory = 'ALL';
+    SM_STATE.selectedCategory = "";
+    SM_STATE.selectedSubcategory = "";
     renderCatalog();
   }
 
   function selectSubcategory(sub) {
-    state.activeSubcategory = sub;
-    renderCatalog();
-  }
-
-  function onCatalogSearch(val) {
-    state.searchQuery = val;
+    SM_STATE.selectedSubcategory = sub;
     renderCatalog();
   }
 
   function changeDraftQty(id, delta) {
-    const cur = state.qtyDrafts[id] || 1;
-    state.qtyDrafts[id] = Math.max(1, cur + delta);
+    var cur = SM_STATE.qtyDrafts[id] || 1;
+    var next = Math.max(1, cur + delta);
+    SM_STATE.qtyDrafts[id] = next;
     renderCatalog();
   }
 
   function setDraftQty(id, val) {
-    const n = parseFloat(val);
-    state.qtyDrafts[id] = (!isNaN(n) && n > 0) ? n : 1;
+    var n = parseFloat(val);
+    SM_STATE.qtyDrafts[id] = isNaN(n) || n <= 0 ? 1 : n;
+    renderCatalog();
   }
 
-  function addToCart(id) {
-    const prod = state.catalog.find(p => p.id === id);
-    if (!prod) return;
-    const qtyToAdd = state.qtyDrafts[id] || 1;
-    const existing = state.cart.find(c => c.id === id);
+  function addCatalogItemToCart(id) {
+    var it = SM_STATE.catalog.find(function (x) { return x.id === id; });
+    if (!it) return;
+    var qty = SM_STATE.qtyDrafts[id] || 1;
+    var existing = SM_STATE.cart.find(function (c) { return c.id === id; });
     if (existing) {
-      existing.qty = Number(existing.qty) + Number(qtyToAdd);
+      existing.qty = qty;
     } else {
-      state.cart.push({
-        id: prod.id,
-        category: prod.category,
-        name: prod.name,
-        unit: prod.unit,
-        qty: qtyToAdd,
-        deliveryDate: state.cartDeliveryDate || 'Сегодня'
+      SM_STATE.cart.push({
+        id: it.id,
+        name: it.name,
+        unit: it.unit,
+        category: it.category,
+        qty: qty,
+        deliveryDate: SM_STATE.globalDeliveryDate || todayIso(1)
       });
     }
-    saveStorage();
-    updateCartBadge();
+    saveCartLocal();
     renderCatalog();
-    showToast(`Добавлено: ${prod.name} (${qtyToAdd} ${prod.unit})`);
+    showToast("Добавлено: " + qty + " " + it.unit);
   }
 
-  function addCustomItemToCart(customItem) {
-    state.cart.push({
-      id: customItem.id || `SPEC-${Date.now()}`,
-      category: customItem.category || 'Спецзаказ',
-      name: customItem.name,
-      unit: customItem.unit || 'шт.',
-      qty: Number(customItem.qty) || 1,
-      deliveryDate: customItem.deliveryDate || state.cartDeliveryDate || 'Сегодня'
+  function addCustomItemToCart(itemObj) {
+    SM_STATE.cart.push({
+      id: itemObj.id || ("SPEC-" + Date.now()),
+      name: itemObj.name,
+      unit: itemObj.unit || "шт.",
+      category: itemObj.category || "Спецзаказ",
+      qty: itemObj.qty || 1,
+      deliveryDate: itemObj.deliveryDate || SM_STATE.globalDeliveryDate || todayIso(1)
     });
-    saveStorage();
-    updateCartBadge();
-    showToast(`Добавлено в корзину: ${customItem.name}`);
+    saveCartLocal();
+    showToast("Добавлено в корзину");
   }
 
-  // Cart with per-item and global date picker
   function renderCart() {
-    const listEl = $('cartList');
-    const summaryEl = $('cartSummary');
-    if (!listEl) return;
+    var container = byId("cartContent");
+    if (!container) return;
 
-    if (state.cart.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">Корзина пуста.<br>Выберите материалы, двери или автовышку в каталоге.</div>`;
-      if (summaryEl) summaryEl.style.display = 'none';
+    var activeObj = getActiveObject();
+    if (SM_STATE.cart.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">' +
+          '<div style="font-size:28px;margin-bottom:8px;">🛒</div>' +
+          '<div>Корзина пока пуста</div>' +
+          '<button class="btn-primary" style="margin-top:14px;" onclick="handleCatalogNavClick()">Перейти в каталог</button>' +
+        '</div>';
       return;
     }
 
-    if (summaryEl) summaryEl.style.display = 'block';
+    var todayStr = todayIso(0);
+    var tomorrowStr = todayIso(1);
+    var gDate = SM_STATE.globalDeliveryDate || tomorrowStr;
 
-    listEl.innerHTML = state.cart.map((item, idx) => {
-      const d = item.deliveryDate || 'Сегодня';
-      const isCustom = d !== 'Сегодня' && d !== 'Завтра';
-      return `
-        <div class="cart-row">
-          <div class="cart-row-top">
-            <div>
-              <div class="cart-row-title">${esc(item.name)}</div>
-              <div class="cart-row-sub">${esc(item.category)} • <b>${item.qty} ${esc(item.unit)}</b></div>
-            </div>
-            <button class="del-btn" onclick="removeCartItem(${idx})">✕</button>
-          </div>
-          <div class="cart-date-row">
-            <span style="font-size:11px;color:var(--muted);font-weight:700;">📅 Поставка:</span>
-            <button class="date-chip ${d === 'Сегодня' ? 'active' : ''}" onclick="setCartItemDate(${idx}, 'Сегодня')">Сегодня</button>
-            <button class="date-chip ${d === 'Завтра' ? 'active' : ''}" onclick="setCartItemDate(${idx}, 'Завтра')">Завтра</button>
-            <input type="date" style="height:32px;padding:4px 8px;font-size:14px;background:var(--bg);border:1px solid ${isCustom ? 'var(--accent)' : 'var(--border)'};border-radius:8px;color:var(--text);color-scheme:dark;"
-              value="${isCustom ? esc(d) : ''}"
-              onchange="setCartItemDate(${idx}, this.value)">
-          </div>
-        </div>
-      `;
-    }).join('');
+    var itemsHtml = SM_STATE.cart.map(function (c, idx) {
+      var itemDate = c.deliveryDate || gDate;
+      return (
+        '<div class="cart-row">' +
+          '<div class="cart-row-top">' +
+            '<div>' +
+              '<div class="cart-row-title">' + escHtml(c.name) + '</div>' +
+              '<div class="cart-row-sub">Кол-во: <b>' + escHtml(c.qty) + ' ' + escHtml(c.unit) + '</b></div>' +
+            '</div>' +
+            '<button class="del-btn" onclick="removeCartItem(' + idx + ')">✕</button>' +
+          '</div>' +
+          '<div class="cart-date-row">' +
+            '<span style="font-size:11px;color:var(--muted);">Дата поставки:</span>' +
+            '<button class="date-chip ' + (itemDate === todayStr ? "active" : "") + '" onclick="setCartItemDate(' + idx + ', \'' + todayStr + '\')">Сегодня</button>' +
+            '<button class="date-chip ' + (itemDate === tomorrowStr ? "active" : "") + '" onclick="setCartItemDate(' + idx + ', \'' + tomorrowStr + '\')">Завтра</button>' +
+            '<input type="date" value="' + escHtml(itemDate) + '" onchange="setCartItemDate(' + idx + ', this.value)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 8px;font-size:13px;color-scheme:dark;" />' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+
+    var objBanner = activeObj
+      ? '<div class="card-box" style="border-color:var(--green);">' +
+          '<div style="font-size:11px;color:var(--muted);">Объект получения:</div>' +
+          '<div style="font-size:14px;font-weight:800;color:var(--green-bright);margin-top:2px;">🏗️ ' + escHtml(activeObj.name) + '</div>' +
+        '</div>'
+      : '<div class="card-box" style="border-color:#fbbf24;">' +
+          '<div style="font-size:13px;font-weight:700;color:#fbbf24;">⚠️ Выберите объект перед отправкой заявки</div>' +
+          '<button class="btn-secondary" style="margin-top:8px;" onclick="switchTab(\'objects\')">Выбрать объект</button>' +
+        '</div>';
+
+    container.innerHTML =
+      objBanner +
+      '<div class="card-box">' +
+        '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:7px;">Общая дата поставки для всей корзины:</div>' +
+        '<div class="date-chip-row">' +
+          '<button class="date-chip ' + (gDate === todayStr ? "active" : "") + '" onclick="setGlobalDeliveryDate(\'' + todayStr + '\')">Сегодня (' + formatDateRu(todayStr) + ')</button>' +
+          '<button class="date-chip ' + (gDate === tomorrowStr ? "active" : "") + '" onclick="setGlobalDeliveryDate(\'' + tomorrowStr + '\')">Завтра (' + formatDateRu(tomorrowStr) + ')</button>' +
+          '<input type="date" value="' + escHtml(gDate) + '" onchange="setGlobalDeliveryDate(this.value)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:6px 10px;font-size:14px;color-scheme:dark;" />' +
+        '</div>' +
+      '</div>' +
+      itemsHtml +
+      '<div class="field" style="margin-top:10px;">' +
+        '<label>Комментарий к заявке (необязательно)</label>' +
+        '<input type="text" id="cartNoteInput" />' +
+      '</div>' +
+      '<button class="btn-primary" onclick="submitCartOrder()">🚀 Отправить заявку (' + SM_STATE.cart.length + ' поз.)</button>';
   }
 
-  function setCartItemDate(idx, val) {
-    if (!state.cart[idx] || !val) return;
-    state.cart[idx].deliveryDate = val;
-    saveStorage();
+  function setGlobalDeliveryDate(iso) {
+    if (!iso) return;
+    SM_STATE.globalDeliveryDate = iso;
+    SM_STATE.cart.forEach(function (c) { c.deliveryDate = iso; });
+    saveCartLocal();
     renderCart();
   }
 
-  function setGlobalCartDate(val) {
-    if (!val) return;
-    state.cartDeliveryDate = val;
-    state.cart.forEach(item => {
-      item.deliveryDate = val;
-    });
-    saveStorage();
+  function setCartItemDate(idx, iso) {
+    if (!iso || !SM_STATE.cart[idx]) return;
+    SM_STATE.cart[idx].deliveryDate = iso;
+    saveCartLocal();
     renderCart();
-    showToast(`Дата поставки для всех: ${formatDateLabel(val)}`);
   }
 
   function removeCartItem(idx) {
-    state.cart.splice(idx, 1);
-    saveStorage();
-    updateCartBadge();
+    SM_STATE.cart.splice(idx, 1);
+    saveCartLocal();
     renderCart();
+    renderCatalog();
   }
 
-  function clearCart() {
-    state.cart = [];
-    saveStorage();
-    updateCartBadge();
-    renderCart();
-  }
-
-  async function submitCartOrder() {
-    if (state.cart.length === 0) return;
-    const activeObj = state.objects.find(o => o.id === state.selectedObjectId && !o.archived);
+  function submitCartOrder() {
+    var activeObj = getActiveObject();
     if (!activeObj) {
-      showToast('⚠️ Сначала выберите объект для закупки!');
-      switchTab('objects');
+      showToast("Сначала выберите объект!");
+      switchTab("objects");
       return;
     }
+    if (SM_STATE.cart.length === 0) return;
 
-    const noteEl = $('cartNote');
-    const note = noteEl ? noteEl.value.trim() : '';
-    const itemsText = state.cart.map((it, i) =>
-      `${i + 1}. ${it.name} — ${it.qty} ${it.unit} (поставка: ${formatDateLabel(it.deliveryDate)})`
-    ).join('\n');
+    var noteEl = byId("cartNoteInput");
+    var note = noteEl ? noteEl.value.trim() : "";
+    var orderId = "ORD-" + Date.now().toString().slice(-6);
+    var createdAt = formatDateRu(todayIso(0));
+    var mainDate = SM_STATE.globalDeliveryDate || todayIso(1);
 
-    const orderPayload = {
-      event: 'new_order',
-      orderId: `ORD-${Date.now().toString().slice(-6)}`,
-      createdAt: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+    var itemsLines = SM_STATE.cart.map(function (c, i) {
+      var dStr = c.deliveryDate && c.deliveryDate !== mainDate ? (" [на " + formatDateRu(c.deliveryDate) + "]") : "";
+      return (i + 1) + ". " + c.name + " — " + c.qty + " " + c.unit + dStr;
+    });
+    var itemsText = itemsLines.join("\n");
+
+    var orderObj = {
+      orderId: orderId,
+      createdAt: createdAt,
       objectId: activeObj.id,
       objectName: activeObj.name,
-      foreman: activeObj.responsible,
-      responsible: activeObj.responsible,
-      deliveryDate: formatDateLabel(state.cartDeliveryDate),
+      foreman: activeObj.foreman || "",
+      deliveryDate: mainDate,
+      itemsText: itemsText,
+      items: SM_STATE.cart.slice(),
       note: note,
-      status: 'Новая',
-      items: state.cart.map(it => ({ ...it })),
-      itemsText: itemsText
+      status: "new"
     };
 
-    await dispatchOrder(orderPayload);
-    if (noteEl) noteEl.value = '';
-    clearCart();
-    switchTab('orders');
+    SM_STATE.orders.unshift(orderObj);
+    saveOrdersLocal();
+
+    sendWebhook({
+      event: "new_order",
+      orderId: orderObj.orderId,
+      createdAt: orderObj.createdAt,
+      objectId: orderObj.objectId,
+      objectName: orderObj.objectName,
+      foreman: orderObj.foreman,
+      deliveryDate: formatDateRu(mainDate),
+      note: orderObj.note,
+      items: orderObj.items,
+      itemsText: orderObj.itemsText
+    });
+
+    SM_STATE.cart = [];
+    saveCartLocal();
+    showToast("✅ Заявка отправлена!");
+    goHome();
   }
 
-  async function dispatchOrder(orderObj) {
-    state.orders.unshift(orderObj);
-    saveStorage();
-    showToast('🚀 Заявка отправлена в снабжение!');
-
-    if (state.settings.webhookUrl) {
-      try {
-        await fetch(state.settings.webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderObj)
-        });
-      } catch (e) {
-        console.warn('Webhook order error:', e);
-      }
-    }
-  }
-
-  // Orders: ALL roles see ALL orders; Responsible has NO status filter tabs; Supply & Director have status workflow
   function renderOrders() {
-    const listEl = $('ordersList');
-    const filtersEl = $('orderStatusFilters');
-    if (!listEl) return;
+    var container = byId("ordersContent");
+    if (!container) return;
 
-    const isSupplyOrDir = state.role === 'supply' || state.role === 'director';
-    if (filtersEl) {
-      filtersEl.style.display = isSupplyOrDir ? 'flex' : 'none';
+    var isSupplyOrDir = SM_STATE.role === "supply" || SM_STATE.role === "director";
+    var filterBar = byId("ordersFilterBar");
+    if (filterBar) {
+      filterBar.style.display = isSupplyOrDir ? "flex" : "none";
     }
 
-    let orders = [...state.orders];
-    if (isSupplyOrDir && state.orderFilter !== 'ALL') {
-      orders = orders.filter(o => normalizeOrderStatus(o.status) === state.orderFilter);
-    }
-
-    if (orders.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">Заявок в этом списке пока нет.</div>`;
-      return;
-    }
-
-    listEl.innerHTML = orders.map(ord => {
-      const st = normalizeOrderStatus(ord.status);
-      const stColor = st === 'Доставлено' ? '#4ade80' : (st === 'В работе' ? '#fbbf24' : '#60a5fa');
-
-      let supplyControls = '';
-      if (isSupplyOrDir) {
-        const matchedSuppliers = findMatchingSuppliers(ord);
-        const supButtons = matchedSuppliers.slice(0, 4).map(sup => `
-          <button class="date-chip" style="border-color:rgba(249,115,22,0.45);" onclick="openOrderSupplierAction('${esc(ord.id)}', '${esc(sup.id)}')">
-            🏢 ${esc(sup.company)}
-          </button>
-        `).join('');
-
-        supplyControls = `
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
-            ${supButtons ? `<div style="font-size:11px;color:var(--muted);">Поставщики (отправка запроса переведёт в «В работе»):</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${supButtons}</div>` : ''}
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn-secondary" style="flex:1;padding:8px 10px;font-size:12px;" onclick="sendOrderInquiryGeneric('${esc(ord.id)}')">📤 Отправить запрос поставщику</button>
-              ${st !== 'Доставлено'
-                ? `<button class="btn-primary" style="flex:1;padding:8px 10px;font-size:12px;background:var(--green);" onclick="closeOrderManually('${esc(ord.id)}')">✅ Закрыть (Доставлено)</button>`
-                : `<button class="btn-secondary" style="flex:1;padding:8px 10px;font-size:12px;" onclick="reopenOrder('${esc(ord.id)}')">↩️ Вернуть в работу</button>`
-              }
-            </div>
-          </div>
-        `;
-      }
-
-      return `
-        <div class="card-box">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
-            <div>
-              <div style="font-size:14px;font-weight:800;">🏗️ ${esc(ord.objectName)}</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px;">
-                ${esc(ord.id)} • ${esc(ord.createdAt || '')} • 👷 ${esc(ord.responsible || '')}
-              </div>
-            </div>
-            <span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.06);color:${stColor};white-space:nowrap;">
-              ${esc(st)}
-            </span>
-          </div>
-          <div style="font-size:12px;color:#fdba74;font-weight:700;margin-bottom:6px;">
-            📅 Поставка: ${esc(formatDateLabel(ord.deliveryDate))}
-          </div>
-          <div style="font-size:13px;line-height:1.45;white-space:pre-line;">${esc(ord.itemsText)}</div>
-          ${ord.note ? `<div style="font-size:12px;color:var(--muted);margin-top:6px;">💬 ${esc(ord.note)}</div>` : ''}
-          ${supplyControls}
-        </div>
-      `;
-    }).join('');
-  }
-
-  function setOrderFilter(status) {
-    state.orderFilter = status;
-    document.querySelectorAll('#orderStatusFilters .pill').forEach(p => {
-      p.classList.toggle('active', p.getAttribute('data-status') === status);
-    });
-    renderOrders();
-  }
-
-  function formatOrderMessage(ord) {
-    return [
-      `Заявка ${ord.id}`,
-      `Объект: ${ord.objectName}`,
-      `Дата поставки: ${formatDateLabel(ord.deliveryDate)}`,
-      `Материалы:`,
-      ord.itemsText,
-      ord.note ? `Примечание: ${ord.note}` : ''
-    ].filter(Boolean).join('\n');
-  }
-
-  function moveOrderToInProgress(orderId) {
-    const ord = state.orders.find(o => o.id === orderId);
-    if (!ord) return;
-    if (normalizeOrderStatus(ord.status) === 'Новая') {
-      ord.status = 'В работе';
-      ord.localStatusOverride = true;
-      saveStorage();
-      renderOrders();
-    }
-  }
-
-  function sendOrderInquiryGeneric(orderId) {
-    const ord = state.orders.find(o => o.id === orderId);
-    if (!ord) return;
-    moveOrderToInProgress(orderId);
-    state.activeOrderForSupplier = ord;
-    const text = formatOrderMessage(ord);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
-    }
-    showToast('📋 Текст заявки скопирован • Статус: В работе');
-    if (state.suppliers.length > 0) {
-      switchTab('suppliers');
-    }
-  }
-
-  function openOrderSupplierAction(orderId, supplierId) {
-    const ord = state.orders.find(o => o.id === orderId);
-    if (ord) {
-      moveOrderToInProgress(orderId);
-      state.activeOrderForSupplier = ord;
-      const text = formatOrderMessage(ord);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).catch(() => {});
-      }
-    }
-    openSupplierCard(supplierId);
-  }
-
-  function closeOrderManually(orderId) {
-    const ord = state.orders.find(o => o.id === orderId);
-    if (!ord) return;
-    ord.status = 'Доставлено';
-    ord.localStatusOverride = true;
-    saveStorage();
-    renderOrders();
-    showToast('✅ Заявка закрыта (Доставлено)');
-  }
-
-  function reopenOrder(orderId) {
-    const ord = state.orders.find(o => o.id === orderId);
-    if (!ord) return;
-    ord.status = 'В работе';
-    ord.localStatusOverride = true;
-    saveStorage();
-    renderOrders();
-    showToast('Заявка возвращена в работу');
-  }
-
-  // Suppliers directory & contact modal
-  function findMatchingSuppliers(ord) {
-    if (!state.suppliers || state.suppliers.length === 0) return [];
-    const text = `${ord.itemsText || ''} ${(ord.items || []).map(i => i.category).join(' ')}`.toLowerCase();
-    const matched = state.suppliers.filter(sup => {
-      const cats = (sup.categories || '').toLowerCase().split(/[,;/]+/).map(s => s.trim()).filter(Boolean);
-      return cats.some(c => text.includes(c.replace(/^\d+\.\s*/, '')));
-    });
-    return matched.length > 0 ? matched : state.suppliers;
-  }
-
-  function renderSuppliers() {
-    const listEl = $('suppliersList');
-    if (!listEl) return;
-
-    const q = (state.supplierSearch || '').trim().toLowerCase();
-    let list = [...state.suppliers];
-    if (q) {
-      list = list.filter(s =>
-        s.company.toLowerCase().includes(q) ||
-        s.categories.toLowerCase().includes(q) ||
-        s.manager.toLowerCase().includes(q)
-      );
+    var list = SM_STATE.orders.slice();
+    if (isSupplyOrDir && SM_STATE.orderStatusFilter !== "all") {
+      list = list.filter(function (o) { return (o.status || "new") === SM_STATE.orderStatusFilter; });
     }
 
     if (list.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">База поставщиков пока пуста.<br>Добавьте CSV-ссылку листа «Поставщики» в настройках ⚙️ или прогоните счета через бота.</div>`;
+      container.innerHTML = '<div class="empty-state">Заявок в этом списке пока нет.</div>';
       return;
     }
 
-    listEl.innerHTML = list.map(sup => `
-      <div class="obj-card" onclick="openSupplierCard('${esc(sup.id)}')">
-        <div class="obj-card-top">
-          <div>
-            <div class="obj-name">🏢 ${esc(sup.company)}</div>
-            <div class="obj-foreman">${esc(sup.categories)}</div>
-            ${sup.manager ? `<div class="obj-foreman" style="margin-top:3px;">👤 Менеджер: <b>${esc(sup.manager)}</b></div>` : ''}
-          </div>
-          <span style="color:var(--accent);font-weight:800;font-size:13px;">Контакты ›</span>
-        </div>
-      </div>
-    `).join('');
+    container.innerHTML = list.map(function (ord) {
+      var st = ord.status || "new";
+      var stLabel = st === "done" ? "✅ Доставлено" : (st === "work" ? "🚚 В работе" : "🆕 Новая");
+      var stColor = st === "done" ? "var(--green-bright)" : (st === "work" ? "#38bdf8" : "#fbbf24");
+
+      var supplyExtra = isSupplyOrDir && typeof window.renderSupplyOrderControls === "function"
+        ? window.renderSupplyOrderControls(ord)
+        : "";
+
+      return (
+        '<div class="card-box">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">' +
+            '<span style="font-size:12px;font-weight:800;color:var(--accent);">' + escHtml(ord.orderId) + ' · 🏗️ ' + escHtml(ord.objectName) + '</span>' +
+            '<span style="font-size:11px;font-weight:800;color:' + stColor + ';">' + stLabel + '</span>' +
+          '</div>' +
+          '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Поставка: <b>' + escHtml(formatDateRu(ord.deliveryDate)) + '</b>' + (ord.foreman ? " · 👷 " + escHtml(ord.foreman) : "") + '</div>' +
+          '<div style="font-size:13px;font-weight:600;white-space:pre-line;line-height:1.45;">' + escHtml(ord.itemsText) + '</div>' +
+          (ord.note ? '<div style="font-size:12px;color:#fdba74;margin-top:6px;">💬 ' + escHtml(ord.note) + '</div>' : '') +
+          supplyExtra +
+        '</div>'
+      );
+    }).join("");
   }
 
-  function openSupplierCard(supplierId) {
-    const sup = state.suppliers.find(s => s.id === supplierId);
-    if (!sup) return;
-    const modal = $('supplierModal');
-    const title = $('supplierModalTitle');
-    const body = $('supplierModalBody');
-    if (title) title.textContent = sup.company;
-
-    const cleanPhone = (sup.phone || '').replace(/[^\d+]/g, '');
-    const waPhone = cleanPhone.replace(/^\+/, '');
-    const ord = state.activeOrderForSupplier;
-    const msgText = ord ? formatOrderMessage(ord) : `Здравствуйте, ${sup.manager || sup.company}! Подскажите по наличию и ценам:`;
-    const encodedMsg = encodeURIComponent(msgText);
-
-    const tgUrl = sup.messenger && sup.messenger.startsWith('@')
-      ? `https://t.me/${sup.messenger.slice(1)}`
-      : (waPhone ? `https://t.me/+${waPhone}` : 'https://t.me/');
-    const viberUrl = waPhone ? `viber://chat?number=%2B${waPhone}` : 'viber://';
-    const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodedMsg}` : `https://wa.me/?text=${encodedMsg}`;
-
-    if (body) {
-      body.innerHTML = `
-        <div class="card-box">
-          <div style="font-size:12px;color:var(--muted);">Категории:</div>
-          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${esc(sup.categories)}</div>
-          <div style="font-size:12px;color:var(--muted);">Менеджер:</div>
-          <div style="font-size:14px;font-weight:800;margin-bottom:8px;">👤 ${esc(sup.manager || 'Не указан')}</div>
-          <div style="font-size:12px;color:var(--muted);">Телефон / Мессенджер:</div>
-          <div style="font-size:15px;font-weight:800;color:var(--green-bright);">${esc(sup.phone || 'Не указан')} ${sup.messenger ? `(${esc(sup.messenger)})` : ''}</div>
-          ${sup.note ? `<div style="font-size:12px;color:var(--muted);margin-top:6px;">📝 ${esc(sup.note)}</div>` : ''}
-        </div>
-        ${cleanPhone ? `<a href="tel:${esc(cleanPhone)}" class="btn-primary" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px;">📞 Позвонить менеджеру</a>` : ''}
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-          <a href="${esc(tgUrl)}" target="_blank" class="btn-secondary" style="text-align:center;text-decoration:none;" onclick="markActiveOrderSent()">✈️ Telegram</a>
-          <a href="${esc(viberUrl)}" class="btn-secondary" style="text-align:center;text-decoration:none;" onclick="markActiveOrderSent()">💜 Viber</a>
-        </div>
-        <a href="${esc(waUrl)}" target="_blank" class="btn-secondary" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px;" onclick="markActiveOrderSent()">💬 WhatsApp (с текстом заявки)</a>
-        <button class="btn-secondary" onclick="copyTextForSupplier()">📋 Скопировать текст заявки в буфер</button>
-      `;
-    }
-
-    if (modal) modal.classList.add('open');
+  function setOrderFilter(status) {
+    SM_STATE.orderStatusFilter = status;
+    var pills = document.querySelectorAll("#ordersFilterBar .pill");
+    pills.forEach(function (p) {
+      p.classList.toggle("active", p.getAttribute("data-status") === status);
+    });
+    renderOrders();
   }
 
-  function markActiveOrderSent() {
-    if (state.activeOrderForSupplier) {
-      moveOrderToInProgress(state.activeOrderForSupplier.id);
-      showToast('Запрос отправлен • Заявка переведена в «В работе»');
+  function renderSuppliers() {
+    var container = byId("suppliersContent");
+    if (!container) return;
+    if (typeof window.renderSuppliersSection === "function") {
+      window.renderSuppliersSection(container);
+    } else {
+      container.innerHTML = '<div class="empty-state">Загрузка справочника поставщиков...</div>';
     }
   }
 
-  function copyTextForSupplier() {
-    const ord = state.activeOrderForSupplier;
-    const text = ord ? formatOrderMessage(ord) : 'Заявка на материалы СтройМаркет';
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
+  function renderArchive() {
+    var container = byId("archiveContent");
+    if (!container) return;
+    var arch = SM_STATE.objects.filter(function (o) { return o.status === "archive"; });
+    if (arch.length === 0) {
+      container.innerHTML = '<div class="empty-state">В архиве пока нет закрытых объектов.</div>';
+      return;
     }
-    markActiveOrderSent();
-    showToast('📋 Текст заявки скопирован');
+    container.innerHTML = arch.map(function (obj) {
+      return (
+        '<div class="card-box">' +
+          '<div style="font-size:15px;font-weight:800;">' + escHtml(obj.name) + '</div>' +
+          '<div style="font-size:12px;color:var(--muted);margin-top:4px;">👷 ' + escHtml(obj.foreman || "Не указан") + '</div>' +
+          '<button class="btn-secondary" style="margin-top:10px;" onclick="restoreObject(\'' + escHtml(obj.id) + '\')">↩️ Вернуть в работу</button>' +
+        '</div>'
+      );
+    }).join("");
   }
 
-  function onSupplierSearch(val) {
-    state.supplierSearch = val;
-    renderSuppliers();
+  function restoreObject(objId) {
+    var obj = SM_STATE.objects.find(function (o) { return o.id === objId; });
+    if (!obj) return;
+    obj.status = "active";
+    saveObjectsLocal();
+    renderArchive();
+    showToast("Объект возвращён в работу");
   }
 
-  // Settings Modal (accessible from top right button in any role)
   function openSettingsModal() {
-    const setVal = (id, val) => {
-      const el = $(id);
-      if (el) el.value = val || '';
-    };
-    setVal('cfgCatalogUrl', state.settings.catalogUrl);
-    setVal('cfgObjectsUrl', state.settings.objectsUrl);
-    setVal('cfgOrdersUrl', state.settings.ordersUrl);
-    setVal('cfgSuppliersUrl', state.settings.suppliersUrl);
-    setVal('cfgWebhookUrl', state.settings.webhookUrl);
-    setVal('cfgPinSupply', state.settings.pinSupply);
-    setVal('cfgPinDirector', state.settings.pinDirector);
-
-    const modal = $('settingsModal');
-    if (modal) modal.classList.add('open');
+    var urls = getUrls();
+    if (byId("cfgCatalogUrl")) byId("cfgCatalogUrl").value = urls.catalog;
+    if (byId("cfgObjectsUrl")) byId("cfgObjectsUrl").value = urls.objects;
+    if (byId("cfgOrdersUrl")) byId("cfgOrdersUrl").value = urls.orders;
+    if (byId("cfgSuppliersUrl")) byId("cfgSuppliersUrl").value = urls.suppliers;
+    if (byId("cfgWebhookUrl")) byId("cfgWebhookUrl").value = urls.webhook;
+    if (byId("cfgPinSupply")) byId("cfgPinSupply").value = localStorage.getItem(STORAGE_KEYS.pinSupply) || "1111";
+    if (byId("cfgPinDirector")) byId("cfgPinDirector").value = localStorage.getItem(STORAGE_KEYS.pinDirector) || "2222";
+    var m = byId("settingsModal");
+    if (m) m.classList.add("open");
   }
 
   function saveSettings() {
-    const getVal = (id, fallback) => {
-      const el = $(id);
-      return el ? el.value.trim() : fallback;
-    };
-    state.settings.catalogUrl = getVal('cfgCatalogUrl', DEFAULTS.catalogUrl);
-    state.settings.objectsUrl = getVal('cfgObjectsUrl', DEFAULTS.objectsUrl);
-    state.settings.ordersUrl = getVal('cfgOrdersUrl', '');
-    state.settings.suppliersUrl = getVal('cfgSuppliersUrl', '');
-    state.settings.webhookUrl = getVal('cfgWebhookUrl', DEFAULTS.webhookUrl);
-    state.settings.pinSupply = getVal('cfgPinSupply', '1111') || '1111';
-    state.settings.pinDirector = getVal('cfgPinDirector', '2222') || '2222';
-
-    saveStorage();
-    closeModal('settingsModal');
+    if (byId("cfgCatalogUrl")) localStorage.setItem(STORAGE_KEYS.catalogUrl, byId("cfgCatalogUrl").value.trim());
+    if (byId("cfgObjectsUrl")) localStorage.setItem(STORAGE_KEYS.objectsUrl, byId("cfgObjectsUrl").value.trim());
+    if (byId("cfgOrdersUrl")) localStorage.setItem(STORAGE_KEYS.ordersUrl, byId("cfgOrdersUrl").value.trim());
+    if (byId("cfgSuppliersUrl")) localStorage.setItem(STORAGE_KEYS.suppliersUrl, byId("cfgSuppliersUrl").value.trim());
+    if (byId("cfgWebhookUrl")) localStorage.setItem(STORAGE_KEYS.webhookUrl, byId("cfgWebhookUrl").value.trim());
+    if (byId("cfgPinSupply") && byId("cfgPinSupply").value.trim()) {
+      localStorage.setItem(STORAGE_KEYS.pinSupply, byId("cfgPinSupply").value.trim());
+    }
+    if (byId("cfgPinDirector") && byId("cfgPinDirector").value.trim()) {
+      localStorage.setItem(STORAGE_KEYS.pinDirector, byId("cfgPinDirector").value.trim());
+    }
+    closeModal("settingsModal");
     syncAllData(true);
   }
 
-  function resetLocalCache() {
-    localStorage.removeItem('sm_objects_v8');
-    localStorage.removeItem('sm_catalog_v8');
-    localStorage.removeItem('sm_orders_v8');
-    localStorage.removeItem('sm_suppliers_v8');
-    state.objects = [];
-    state.catalog = [];
-    state.orders = [];
-    state.suppliers = [];
-    closeModal('settingsModal');
+  function resetAllCache() {
+    localStorage.removeItem(STORAGE_KEYS.objects);
+    localStorage.removeItem(STORAGE_KEYS.orders);
+    SM_STATE.objects = [];
+    SM_STATE.orders = [];
+    closeModal("settingsModal");
     syncAllData(true);
+  }
+
+  function sendWebhook(payload) {
+    var urls = getUrls();
+    if (!urls.webhook) return;
+    try {
+      fetch(urls.webhook, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   function closeModal(id) {
-    const el = $(id);
-    if (el) el.classList.remove('open');
+    var m = byId(id);
+    if (m) m.classList.remove("open");
   }
 
   function closeModalOnBg(e, id) {
@@ -1342,58 +1092,70 @@
     renderArchive();
   }
 
-  // Expose all global handlers for inline onclick attributes
-  Object.assign(window, {
-    openRoleModal,
-    selectRoleAttempt,
-    confirmRolePin,
-    goHome,
-    switchTab,
-    handleCatalogNavClick,
-    openNewObjModal,
-    createNewObject,
-    openObjectDetails,
-    selectObjectForPurchase,
-    archiveObject,
-    restoreObject,
-    openCategory,
-    backToCategories,
-    selectSubcategory,
-    onCatalogSearch,
-    changeDraftQty,
-    setDraftQty,
-    addToCart,
-    addCustomItemToCart,
-    setCartItemDate,
-    setGlobalCartDate,
-    removeCartItem,
-    clearCart,
-    submitCartOrder,
-    dispatchOrder,
-    setOrderFilter,
-    sendOrderInquiryGeneric,
-    openOrderSupplierAction,
-    closeOrderManually,
-    reopenOrder,
-    openSupplierCard,
-    markActiveOrderSent,
-    copyTextForSupplier,
-    onSupplierSearch,
-    openSettingsModal,
-    saveSettings,
-    resetLocalCache,
-    closeModal,
-    closeModalOnBg,
-    syncAllData,
-    todayISO,
-    showToast
-  });
+  window.SM_HELPERS = {
+    byId: byId,
+    escHtml: escHtml,
+    todayIso: todayIso,
+    formatDateRu: formatDateRu,
+    showToast: showToast,
+    saveOrdersLocal: saveOrdersLocal,
+    updateTopBar: updateTopBar,
+    renderAll: renderAll,
+    STORAGE_KEYS: STORAGE_KEYS
+  };
 
-  document.addEventListener('DOMContentLoaded', () => {
-    loadStorage();
-    if (state.role === 'supply') state.activeTab = 'orders';
-    switchTab(state.activeTab);
+  window.switchTab = switchTab;
+  window.goHome = goHome;
+  window.handleCatalogNavClick = handleCatalogNavClick;
+  window.openObjectDetails = openObjectDetails;
+  window.selectObjectForPurchase = selectObjectForPurchase;
+  window.archiveSelectedObject = archiveSelectedObject;
+  window.openNewObjModal = openNewObjModal;
+  window.saveNewObject = saveNewObject;
+  window.onCatalogSearch = onCatalogSearch;
+  window.clearCatalogSearch = clearCatalogSearch;
+  window.openCategory = openCategory;
+  window.backToCategories = backToCategories;
+  window.selectSubcategory = selectSubcategory;
+  window.changeDraftQty = changeDraftQty;
+  window.setDraftQty = setDraftQty;
+  window.addCatalogItemToCart = addCatalogItemToCart;
+  window.addCustomItemToCart = addCustomItemToCart;
+  window.setGlobalDeliveryDate = setGlobalDeliveryDate;
+  window.setCartItemDate = setCartItemDate;
+  window.removeCartItem = removeCartItem;
+  window.submitCartOrder = submitCartOrder;
+  window.setOrderFilter = setOrderFilter;
+  window.restoreObject = restoreObject;
+  window.openSettingsModal = openSettingsModal;
+  window.saveSettings = saveSettings;
+  window.resetAllCache = resetAllCache;
+  window.syncAllData = syncAllData;
+  window.closeModal = closeModal;
+  window.closeModalOnBg = closeModalOnBg;
+
+  function bootApp() {
+    loadLocalState();
     renderAll();
     syncAllData(false);
-  });
+  }
+
+  function initWithAutoSupply() {
+    var hasSupplyScript = !!document.querySelector('script[src*="supply.js"]');
+    if (!hasSupplyScript && typeof window.applySupplyRoleUI !== "function") {
+      var s = document.createElement("script");
+      s.src = "supply.js?v=9";
+      s.onload = bootApp;
+      s.onerror = bootApp;
+      document.body.appendChild(s);
+    } else {
+      bootApp();
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initWithAutoSupply);
+  } else {
+    initWithAutoSupply();
+  }
 })();
